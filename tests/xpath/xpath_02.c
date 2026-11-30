@@ -51,6 +51,8 @@
 #include "xo_xparse.h"
 #include "xo_filter.h"
 
+#pragma GCC diagnostic ignored "-Waggregate-return"
+
 static int opt_debug;
 static int opt_case;
 static int opt_quiet;

@@ -12,11 +12,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdarg.h>
-#include <string.h>
 
 #include "xo_config.h"
 #include "xo.h"
 #include "xo_explicit.h"
+#include "xo_string.h"
 
 #include <getopt.h>		/* Include after xo.h for testing */
 

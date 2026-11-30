@@ -6,7 +6,7 @@
 # using the SOFTWARE, you agree to be bound by the terms of that
 # LICENSE.
 
-SUBDIRS = benchmark core utf8 xo xo-logger
+SUBDIRS = core utf8 xo xo-logger
 
 if HAVE_GETTEXT
 SUBDIRS += gettext
@@ -17,7 +17,7 @@ SUBDIRS += xpath
 endif
 
 if HAVE_VALIDATE
-SUBDIRS += llvm-plugins
+SUBDIRS += benchmark llvm-plugins
 endif
 
 if HAVE_PYTHON

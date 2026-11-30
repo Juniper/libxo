@@ -16,7 +16,6 @@
 #include <stdlib.h>
 #include <stdint.h>
 #include <inttypes.h>
-#include <string.h>
 #include <ctype.h>
 #include <errno.h>
 #include <regex.h>
@@ -35,6 +34,7 @@
 #include "xo.h"
 #include "xo_private.h"
 #include "xo_buf.h"
+#include "xo_string.h"
 #include "xo_utf8.h"
 #include "xo_encoder.h"
 #include "xo_xpath.h"
