@@ -6952,6 +6952,54 @@ xo_eval_prog_run_nodes (xo_handle_t *xop, xo_filter_t *xfp,
     return (xo_eval_ns_t) value.xev_uint64;
 }
 
+xo_eval_ext_value_t
+xo_eval_prog_run_value (xo_handle_t *xop, xo_filter_t *xfp,
+			 xo_xparse_data_t *xdp, xo_eval_prog_t *prog,
+			 const xo_eval_ctx_t *ctxp, char **strp)
+{
+    xo_eval_ext_value_t rv = { .xee_type = XO_EVAL_EXT_MISSING };
+
+    *strp = NULL;
+    xo_eval_ctx_t saved = xfp->xf_ctx;
+    xo_eval_ctx_t zero = { 0, 0, 0 };
+
+    xfp->xf_ctx = ctxp ? *ctxp : zero;
+
+    xo_eval_value_t value
+	= xo_eval_prog_run(xop, xfp, NULL, xdp, prog, XO_INDENT);
+
+    if (value.xev_flags & (XEVF_MISSING | XEVF_INVALID | XEVF_UNSUPPORTED)) {
+	xo_eval_value_free(xfp, value);
+
+    } else if (value.xev_type == C_NODESET) {
+	rv.xee_type = XO_EVAL_EXT_NODESET;
+	rv.xee_ns = (xo_eval_ns_t) value.xev_uint64;
+
+    } else if (value.xev_type == C_BOOLEAN) {
+	rv.xee_type = XO_EVAL_EXT_BOOLEAN;
+	rv.xee_bool = xo_eval_cast_boolean(xop, xfp, value);
+	xo_eval_value_free(xfp, value);
+
+    } else if (xo_eval_is_number_type(value.xev_type)) {
+	/* The string form rides along, for callers that want only text */
+	rv.xee_type = XO_EVAL_EXT_NUMBER;
+	rv.xee_num = xo_eval_cast_float(xop, xfp, value);
+	*strp = xo_eval_cast_string(xop, xfp, value);
+	xo_eval_value_free(xfp, value);
+
+    } else {
+	*strp = xo_eval_cast_string(xop, xfp, value);
+	if (*strp) {
+	    rv.xee_type = XO_EVAL_EXT_STRING;
+	    rv.xee_str = *strp;
+	}
+	xo_eval_value_free(xfp, value);
+    }
+
+    xfp->xf_ctx = saved;
+    return rv;
+}
+
 /*
  * Find 'root' in the sorted xf_pred_progs[] cache.  Returns the index of
  * the matching entry if found, or -(insertion point) - 1 if not (so the

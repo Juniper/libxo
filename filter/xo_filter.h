@@ -590,6 +590,13 @@ xo_eval_prog_run_simple (xo_handle_t *xop, xo_filter_t *xfp,
  *   handle, which the caller owns and frees with xfdo_ns_free.  If the
  *   result is not a node-set, returns 0 and sets *not_nodesetp (if
  *   non-NULL); a missing or invalid result sets *is_missingp.
+ *
+ * xo_eval_prog_run_value:
+ *   Run a program and return its result as a node-set (whose handle the
+ *   caller owns), a boolean, a number, missing, or a string.  A string
+ *   is malloc'd and also returned in *strp, which the caller frees.  A
+ *   number also gives its XPath string value in *strp.  *strp is NULL
+ *   for any other result.
  */
 char *
 xo_eval_prog_run_ctx (xo_handle_t *xop, xo_filter_t *xfp,
@@ -603,5 +610,10 @@ xo_eval_prog_run_nodes (xo_handle_t *xop, xo_filter_t *xfp,
 			 struct xo_xparse_data_s *xdp, xo_eval_prog_t *prog,
 			 const xo_eval_ctx_t *ctxp,
 			 int *not_nodesetp, int *is_missingp);
+
+xo_eval_ext_value_t
+xo_eval_prog_run_value (xo_handle_t *xop, xo_filter_t *xfp,
+			 struct xo_xparse_data_s *xdp, xo_eval_prog_t *prog,
+			 const xo_eval_ctx_t *ctxp, char **strp);
 
 #endif /* XO_FILTER_H */
