@@ -19,8 +19,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdarg.h>
-#include <string.h>
-#include <strings.h>
 #include <syslog.h>
 #include <unistd.h>
 #include <pwd.h>
@@ -31,6 +29,7 @@
 
 #include "xo_config.h"
 #include "xo.h"
+#include "xo_string.h"
 
 #include <getopt.h>		/* Include after xo.h for testing */
 

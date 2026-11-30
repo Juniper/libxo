@@ -17,6 +17,8 @@
 #include "xo_encoder.h"
 #include "xo_private.h"
 
+#pragma GCC diagnostic ignored "-Waggregate-return"
+
 #define FALLTHRU __attribute__((__fallthrough__))
 
 /*

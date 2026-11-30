@@ -144,8 +144,9 @@
 /*
  * Use a pure (reentrant) parser
  */
-%define api.pure full
+/* %define api.pure full */
 %token-table
+%pure-parser
 
 %{
 
