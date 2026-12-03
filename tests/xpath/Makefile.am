@@ -367,17 +367,22 @@ test-walk: xpath_02.test
 # through the node-set data ops.  "test-nodes" diffs its output
 # against saved/; "test-xsltproc" runs the same expressions under
 # xsltproc (via xpath_03.xsl) and diffs that against xpath_03's own
-# output, which is how the saved results were checked.
+# output, which is how the saved results were checked.  The
+# NODES_EXT_INPUTS call xpath_03's own extension functions, which
+# xsltproc doesn't have, so they're left out of test-xsltproc.
 #
 noinst_PROGRAMS += xpath_03.test
 xpath_03_test_SOURCES = xpath_03.c
-EXTRA_DIST += xpath_03.c xpath_03.xsl
+EXTRA_DIST += xpath_03.c xpath_03.xsl xpath_03_01.in xpath_03_02.in
 
 NODES_INPUTS = xpath_03_01
+NODES_EXT_INPUTS = xpath_03_02
+EXTRA_DIST += ${foreach b,${NODES_INPUTS} ${NODES_EXT_INPUTS}, \
+    saved/$b.out saved/$b.err}
 
 test-nodes: xpath_03.test
 	@${MKDIR} -p out
-	-@(for base in ${NODES_INPUTS} ; do \
+	-@(for base in ${NODES_INPUTS} ${NODES_EXT_INPUTS} ; do \
 	    echo "... $$base ..." ; \
 	    ./xpath_03.test input ${srcdir}/$$base.in \
 		> out/$$base.out 2> out/$$base.err ; \
@@ -404,6 +409,17 @@ test-xsltproc:
 accept:
 	@${MKDIR} -p ${srcdir}/saved
 	@${RUN_TESTS_CMD} accept ${TEST_CASES}
+
+# Accept the output of the last "test-nodes" run, as left in out/
+accept-nodes:
+	@${MKDIR} -p ${srcdir}/saved
+	@(for base in ${NODES_INPUTS} ${NODES_EXT_INPUTS} ; do \
+	    echo "... $$base ... accept ..." ; \
+	    cp out/$$base.out ${srcdir}/saved/$$base.out ; \
+	    cp out/$$base.err ${srcdir}/saved/$$base.err ; \
+	done)
+
+.PHONY: test-nodes test-xsltproc accept-nodes
 
 .c.test:
 	$(AM_V_CC)$(LTCOMPILE) -MT $@ -MD -MP -MF $(DEPDIR)/$*.Tpo -o $@ $<

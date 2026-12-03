@@ -1,0 +1,343 @@
+expr: inventory
+node-set 1
+  1: element inventory " alpha10ab beta20b gamma5delta7 epsilon20 "
+expr: inventory/item
+node-set 3
+  1: element item "alpha10ab"
+  2: element item "beta20b"
+  3: element item "gamma5delta7"
+expr: inventory/item/name
+node-set 3
+  1: element name "alpha"
+  2: element name "beta"
+  3: element name "gamma"
+expr: inventory/item/@id
+node-set 3
+  1: attribute id "i1"
+  2: attribute id "i2"
+  3: attribute id "i3"
+expr: inventory/@site
+node-set 1
+  1: attribute site "lab"
+expr: /inventory/item/size
+node-set 3
+  1: element size "10"
+  2: element size "20"
+  3: element size "5"
+expr: inventory/*
+node-set 4
+  1: element item "alpha10ab"
+  2: element item "beta20b"
+  3: element item "gamma5delta7"
+  4: element group "epsilon20"
+expr: inventory/item/@*
+node-set 6
+  1: attribute id "i1"
+  2: attribute kind "cpu"
+  3: attribute id "i2"
+  4: attribute kind "mem"
+  5: attribute id "i3"
+  6: attribute kind "cpu"
+expr: inventory/item/name/text()
+node-set 3
+  1: text  "alpha"
+  2: text  "beta"
+  3: text  "gamma"
+expr: inventory/item[1]/node()
+node-set 4
+  1: element name "alpha"
+  2: element size "10"
+  3: element tag "a"
+  4: element tag "b"
+expr: //name
+node-set 5
+  1: element name "alpha"
+  2: element name "beta"
+  3: element name "gamma"
+  4: element name "delta"
+  5: element name "epsilon"
+expr: //item/@id
+node-set 4
+  1: attribute id "i1"
+  2: attribute id "i2"
+  3: attribute id "i3"
+  4: attribute id "i4"
+expr: inventory//size
+node-set 5
+  1: element size "10"
+  2: element size "20"
+  3: element size "5"
+  4: element size "7"
+  5: element size "20"
+expr: /descendant::size
+node-set 5
+  1: element size "10"
+  2: element size "20"
+  3: element size "5"
+  4: element size "7"
+  5: element size "20"
+expr: /descendant-or-self::sub
+node-set 1
+  1: element sub "delta7"
+expr: //sub/descendant::*
+node-set 2
+  1: element name "delta"
+  2: element size "7"
+expr: //sub/..
+node-set 1
+  1: element item "gamma5delta7"
+expr: //sub/../@id
+node-set 1
+  1: attribute id "i3"
+expr: //sub/name/ancestor::*
+node-set 3
+  1: element inventory " alpha10ab beta20b gamma5delta7 epsilon20 "
+  2: element item "gamma5delta7"
+  3: element sub "delta7"
+expr: //sub/name/ancestor-or-self::item
+node-set 1
+  1: element item "gamma5delta7"
+expr: //tag/parent::item/name
+node-set 2
+  1: element name "alpha"
+  2: element name "beta"
+expr: //size/self::size
+node-set 5
+  1: element size "10"
+  2: element size "20"
+  3: element size "5"
+  4: element size "7"
+  5: element size "20"
+expr: //sub/name/ancestor::item/@id
+node-set 1
+  1: attribute id "i3"
+expr: inventory/item[2]
+node-set 1
+  1: element item "beta20b"
+expr: inventory/item[last()]
+node-set 1
+  1: element item "gamma5delta7"
+expr: inventory/item[position() = 2]
+node-set 1
+  1: element item "beta20b"
+expr: inventory/item[position() > 1]
+node-set 2
+  1: element item "beta20b"
+  2: element item "gamma5delta7"
+expr: //item[1]
+node-set 2
+  1: element item "alpha10ab"
+  2: element item "epsilon20"
+expr: (//item)[1]
+node-set 1
+  1: element item "alpha10ab"
+expr: (//item)[last()]
+node-set 1
+  1: element item "epsilon20"
+expr: //sub/name/ancestor::*[1]
+node-set 1
+  1: element sub "delta7"
+expr: //sub/name/ancestor::*[2]
+node-set 1
+  1: element item "gamma5delta7"
+expr: //sub/name/ancestor-or-self::*[last()]
+node-set 1
+  1: element inventory " alpha10ab beta20b gamma5delta7 epsilon20 "
+expr: inventory/item[3]/preceding::x
+compile failed
+expr: inventory/item[size = 20]
+node-set 1
+  1: element item "beta20b"
+expr: inventory/item[size > 9]/name
+node-set 2
+  1: element name "alpha"
+  2: element name "beta"
+expr: inventory/item[@kind = 'cpu']/@id
+node-set 2
+  1: attribute id "i1"
+  2: attribute id "i3"
+expr: inventory/item[tag = 'b']/name
+node-set 2
+  1: element name "alpha"
+  2: element name "beta"
+expr: inventory/item[tag != 'b']/name
+node-set 1
+  1: element name "alpha"
+expr: inventory/item[not(tag)]/name
+node-set 1
+  1: element name "gamma"
+expr: inventory/item[tag][size < 15]/name
+node-set 1
+  1: element name "alpha"
+expr: inventory/item[tag[2]]/name
+node-set 1
+  1: element name "alpha"
+expr: inventory/item[sub/size = 7]/name
+node-set 1
+  1: element name "gamma"
+expr: //item[size = 20][2]/name
+node-set 0
+expr: //item[.//size = 7]/@id
+node-set 1
+  1: attribute id "i3"
+expr: inventory/item[name = 'beta' or @id = 'i3']/@id
+node-set 2
+  1: attribute id "i2"
+  2: attribute id "i3"
+expr: //size = 20
+boolean true
+expr: //size = 99
+boolean false
+expr: //size != 20
+boolean true
+expr: //size > 15
+boolean true
+expr: //size < 6
+boolean true
+expr: //tag = //name
+boolean false
+expr: //tag = inventory/item/tag
+boolean true
+expr: 20 = //size
+boolean true
+expr: 'beta' = //name
+boolean true
+expr: //size = true()
+boolean true
+expr: //nothing = false()
+boolean true
+expr: //nothing != //size
+boolean false
+expr: //size >= 20
+boolean true
+expr: //size <= 5
+boolean true
+expr: //name | //size
+node-set 10
+  1: element name "alpha"
+  2: element size "10"
+  3: element name "beta"
+  4: element size "20"
+  5: element name "gamma"
+  6: element size "5"
+  7: element name "delta"
+  8: element size "7"
+  9: element name "epsilon"
+  10: element size "20"
+expr: inventory/item[1]/@id | inventory/item[2]/@id | inventory/item[1]/@id
+node-set 2
+  1: attribute id "i1"
+  2: attribute id "i2"
+expr: //tag | //item/@kind
+node-set 7
+  1: attribute kind "cpu"
+  2: element tag "a"
+  3: element tag "b"
+  4: attribute kind "mem"
+  5: element tag "b"
+  6: attribute kind "cpu"
+  7: attribute kind "disk"
+expr: (//size | //name)[3]
+node-set 1
+  1: element name "beta"
+expr: count(//item)
+value "4"
+expr: count(inventory/item/tag)
+value "3"
+expr: count(//item[size = 20])
+value "2"
+expr: sum(//size)
+value "62"
+expr: name(//sub/*[1])
+value "name"
+expr: local-name(inventory/item/@kind)
+value "kind"
+expr: string(//name)
+value "alpha"
+expr: boolean(//sub)
+boolean true
+expr: boolean(//none)
+boolean false
+expr: //item[count(tag) = 2]/@id
+node-set 1
+  1: attribute id "i1"
+expr: //item[position() = last()]/@id
+node-set 2
+  1: attribute id "i3"
+  2: attribute id "i4"
+expr: inventory/item[1 + 1]/name
+node-set 1
+  1: element name "beta"
+expr: inventory/item[1.5]
+node-set 0
+expr: inventory/item[tag[. = 'b']]/@id
+node-set 2
+  1: attribute id "i1"
+  2: attribute id "i2"
+expr: //item[@id][2]/@id
+node-set 1
+  1: attribute id "i2"
+expr: //*[name() = 'sub']/name
+node-set 1
+  1: element name "delta"
+expr: count(//@*)
+value "9"
+expr: //text()[. = 'b']
+node-set 2
+  1: text  "b"
+  2: text  "b"
+expr: /
+node-set 1
+  1: root  " alpha10ab beta20b gamma5delta7 epsilon20 "
+expr: .
+node-set 1
+  1: root  " alpha10ab beta20b gamma5delta7 epsilon20 "
+expr: /..
+node-set 0
+expr: //tag[2]
+node-set 1
+  1: element tag "b"
+expr: (//tag)[2]
+node-set 1
+  1: element tag "b"
+expr: //item[last() - 1]/@id
+node-set 1
+  1: attribute id "i2"
+expr: inventory/item[position() mod 2 = 1]/@id
+node-set 2
+  1: attribute id "i1"
+  2: attribute id "i3"
+expr: string(/inventory/@site)
+value "lab"
+expr: //size[. > 6][. < 20]
+node-set 2
+  1: element size "10"
+  2: element size "7"
+expr: //item/name | //item/@kind | /inventory
+node-set 9
+  1: element inventory " alpha10ab beta20b gamma5delta7 epsilon20 "
+  2: attribute kind "cpu"
+  3: element name "alpha"
+  4: attribute kind "mem"
+  5: element name "beta"
+  6: attribute kind "cpu"
+  7: element name "gamma"
+  8: attribute kind "disk"
+  9: element name "epsilon"
+expr: //size = //size
+boolean true
+expr: //tag != //tag
+boolean true
+expr: self::node()
+node-set 1
+  1: root  " alpha10ab beta20b gamma5delta7 epsilon20 "
+expr: inventory/item/name/..
+node-set 3
+  1: element item "alpha10ab"
+  2: element item "beta20b"
+  3: element item "gamma5delta7"
+expr: //sub/ancestor-or-self::node()[2]
+node-set 1
+  1: element item "gamma5delta7"
+expr: count(//item/ancestor::*)
+value "2"

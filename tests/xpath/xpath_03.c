@@ -573,6 +573,158 @@ data_doc_compare (xo_filter_data_t *dp UNUSED, xo_eval_node_t one,
     return (one < two) ? -1 : (one > two) ? 1 : 0;
 }
 
+/*
+ * Extension functions.  test:types() reports the type of each of its
+ * arguments, test:string() gives xo_eval_ext_string() of each, and
+ * test:last() returns the last node of a node-set, so typed arguments
+ * and node-set results can be checked.  test:upper()
+ * uses the string-only hook, which is still used when the typed hook
+ * doesn't know the name.
+ */
+/*
+ * Results go in their own buffer, since a string argument may point
+ * at xfd_value.
+ */
+static char func_result[1024];
+
+static xo_eval_ext_value_t
+func_types (xo_filter_data_t *dp, int argc, const xo_eval_ext_value_t *argv)
+{
+    char *cp = func_result;
+    char *ep = func_result + sizeof(func_result);
+
+    *cp = '\0';
+
+    for (int i = 0; i < argc && cp < ep; i++) {
+	const xo_eval_ext_value_t *xeep = &argv[i];
+	const char *sep = i ? " " : "";
+
+	switch (xeep->xee_type) {
+	case XO_EVAL_EXT_STRING:
+	    cp += snprintf(cp, ep - cp, "%sstring(%s)", sep, xeep->xee_str);
+	    break;
+
+	case XO_EVAL_EXT_NUMBER:
+	    cp += snprintf(cp, ep - cp, "%snumber(%g)", sep, xeep->xee_num);
+	    break;
+
+	case XO_EVAL_EXT_BOOLEAN:
+	    cp += snprintf(cp, ep - cp, "%sboolean(%s)",
+			   sep, xeep->xee_bool ? "true" : "false");
+	    break;
+
+	case XO_EVAL_EXT_MISSING:
+	    cp += snprintf(cp, ep - cp, "%smissing", sep);
+	    break;
+
+	case XO_EVAL_EXT_NODESET:
+	    cp += snprintf(cp, ep - cp, "%snode-set(%u)",
+			   sep, data_ns_count(dp, xeep->xee_ns));
+	    break;
+
+	default:
+	    cp += snprintf(cp, ep - cp, "%sunknown", sep);
+	}
+    }
+
+    xo_eval_ext_value_t rv = { .xee_type = XO_EVAL_EXT_STRING };
+    rv.xee_str = func_result;
+    return rv;
+}
+
+static xo_filter_data_ops_t data_ops;
+
+static xo_eval_ext_value_t
+func_string (xo_filter_data_t *dp, int argc, const xo_eval_ext_value_t *argv)
+{
+    char *cp = func_result;
+    char *ep = func_result + sizeof(func_result);
+
+    *cp = '\0';
+
+    for (int i = 0; i < argc && cp < ep; i++) {
+	char *str = xo_eval_ext_string(dp, &data_ops, &argv[i]);
+
+	cp += snprintf(cp, ep - cp, "%s[%s]", i ? " " : "", str);
+	xo_free(str);
+    }
+
+    xo_eval_ext_value_t rv = { .xee_type = XO_EVAL_EXT_STRING };
+    rv.xee_str = func_result;
+    return rv;
+}
+
+static xo_eval_ext_value_t
+func_last (xo_filter_data_t *dp, int argc UNUSED,
+	   const xo_eval_ext_value_t *argv)
+{
+    xo_eval_ext_value_t rv = { .xee_type = XO_EVAL_EXT_NODESET };
+
+    rv.xee_ns = data_ns_alloc(dp);
+
+    if (argv[0].xee_type == XO_EVAL_EXT_NODESET) {
+	uint32_t count = data_ns_count(dp, argv[0].xee_ns);
+	if (count)
+	    data_ns_append(dp, rv.xee_ns,
+			   data_ns_get(dp, argv[0].xee_ns, count - 1));
+    }
+
+    return rv;
+}
+
+static xo_eval_ext_value_t
+func_upper (xo_filter_data_t *dp UNUSED, int argc UNUSED, const char **argv)
+{
+    size_t i;
+
+    for (i = 0; argv[0][i] && i < sizeof(func_result) - 1; i++)
+	func_result[i] = toupper((unsigned char) argv[0][i]);
+    func_result[i] = '\0';
+
+    xo_eval_ext_value_t rv = { .xee_type = XO_EVAL_EXT_STRING };
+    rv.xee_str = func_result;
+    return rv;
+}
+
+static xo_eval_ext_fn2_t
+data_find_function2 (xo_filter_data_t *dp UNUSED, const char *name,
+		     int *nargs, int *min_args)
+{
+    if (xo_streq(name, "test:types")) {
+	*nargs = -1;
+	*min_args = 0;
+	return func_types;
+    }
+
+    if (xo_streq(name, "test:string")) {
+	*nargs = -1;
+	*min_args = 0;
+	return func_string;
+    }
+
+    if (xo_streq(name, "test:last")) {
+	*nargs = 1;
+	*min_args = 1;
+	return func_last;
+    }
+
+    return NULL;
+}
+
+static xo_eval_ext_fn_t
+data_find_function (xo_filter_data_t *dp UNUSED, const char *name,
+		    int *nargs, int *min_args)
+{
+    /* Variadic, so a missing argument reaches it */
+    if (xo_streq(name, "test:upper")) {
+	*nargs = -1;
+	*min_args = 1;
+	return func_upper;
+    }
+
+    return NULL;
+}
+
 static xo_filter_data_ops_t data_ops = {
     .xfdo_version = XO_FILTER_DATA_OPS_VERSION,
     .xfdo_realloc = data_realloc,
@@ -588,6 +740,8 @@ static xo_filter_data_ops_t data_ops = {
     .xfdo_string_value = data_string_value,
     .xfdo_node_name = data_node_name,
     .xfdo_doc_compare = data_doc_compare,
+    .xfdo_find_function = data_find_function,
+    .xfdo_find_function2 = data_find_function2,
 };
 
 /*

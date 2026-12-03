@@ -1,0 +1,36 @@
+<inventory site="lab">
+<item id="i1" kind="cpu"><name>alpha</name><size>10</size></item>
+<item id="i2" kind="mem"><name>beta</name><size>20</size></item>
+<item id="i3" kind="cpu"><name>gamma</name><size>5</size></item>
+</inventory>
+%%
+# Typed arguments (xfdo_find_function2)
+test:types()
+test:types("abc")
+test:types(3, 2.5, -4, number("x"))
+test:types(true(), 1 = 2)
+test:types(inventory/item)
+test:types(inventory/nothing)
+test:types(inventory/item/name, "x", 7, false())
+test:types($undefined)
+test:types(string(inventory/item/name))
+test:types(count(//item))
+# String values of typed arguments, to compare with string()
+test:string("abc", 3, 2.5, -4, 1 div 3, 1e20 * 10, number("x"))
+concat(string(3), " ", string(2.5), " ", string(1 div 3), " ", string(1e20 * 10))
+test:string(true(), 1 = 2, inventory/item, inventory/nothing)
+test:string($undefined)
+# Node-set results
+test:last(inventory/item)
+test:last(//name)
+test:last(inventory/nothing)
+count(test:last(inventory/item))
+test:last(inventory/item)/name
+test:types(test:last(//size))
+# The string-only hook still works when the typed hook says no
+test:upper("abc")
+test:upper(inventory/item/name)
+test:upper(3)
+concat("[", test:upper($undefined), "]")
+# Unknown names still fail
+test:nothing(1)

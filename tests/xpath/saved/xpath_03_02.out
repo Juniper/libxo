@@ -1,0 +1,53 @@
+expr: test:types()
+value ""
+expr: test:types("abc")
+value "string(abc)"
+expr: test:types(3, 2.5, -4, number("x"))
+value "number(3) number(2.5) number(-4) number(nan)"
+expr: test:types(true(), 1 = 2)
+value "boolean(true) boolean(false)"
+expr: test:types(inventory/item)
+value "node-set(3)"
+expr: test:types(inventory/nothing)
+value "node-set(0)"
+expr: test:types(inventory/item/name, "x", 7, false())
+value "node-set(3) string(x) number(7) boolean(false)"
+expr: test:types($undefined)
+value "missing"
+expr: test:types(string(inventory/item/name))
+value "string(alpha)"
+expr: test:types(count(//item))
+value "number(3)"
+expr: test:string("abc", 3, 2.5, -4, 1 div 3, 1e20 * 10, number("x"))
+value "[abc] [3] [2.5] [-4] [0.3333333333333333] [1000000000000000000000] [NaN]"
+expr: concat(string(3), " ", string(2.5), " ", string(1 div 3), " ", string(1e20 * 10))
+value "3 2.5 0.3333333333333333 1000000000000000000000"
+expr: test:string(true(), 1 = 2, inventory/item, inventory/nothing)
+value "[true] [false] [alpha10] []"
+expr: test:string($undefined)
+value "[]"
+expr: test:last(inventory/item)
+node-set 1
+  1: element item "gamma5"
+expr: test:last(//name)
+node-set 1
+  1: element name "gamma"
+expr: test:last(inventory/nothing)
+node-set 0
+expr: count(test:last(inventory/item))
+value "1"
+expr: test:last(inventory/item)/name
+node-set 1
+  1: element name "gamma"
+expr: test:types(test:last(//size))
+value "node-set(1)"
+expr: test:upper("abc")
+value "ABC"
+expr: test:upper(inventory/item/name)
+value "ALPHA"
+expr: test:upper(3)
+value "3"
+expr: concat("[", test:upper($undefined), "]")
+value "[]"
+expr: test:nothing(1)
+compile failed
