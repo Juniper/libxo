@@ -390,6 +390,14 @@ test-nodes: xpath_03.test
 	    ${DIFF} -u ${srcdir}/saved/$$base.err out/$$base.err ; \
 	done ; true)
 
+# Show how the last "test-nodes" output in out/ differs from saved/;
+# a missing saved file diffs as empty
+diff-nodes:
+	-@(for base in ${NODES_INPUTS} ${NODES_EXT_INPUTS} ; do \
+	    ${DIFF} -uN ${srcdir}/saved/$$base.out out/$$base.out ; \
+	    ${DIFF} -uN ${srcdir}/saved/$$base.err out/$$base.err ; \
+	done ; true)
+
 test-xsltproc:
 	@${MKDIR} -p out
 	-@(for base in ${NODES_INPUTS} ; do \
@@ -419,7 +427,7 @@ accept-nodes:
 	    cp out/$$base.err ${srcdir}/saved/$$base.err ; \
 	done)
 
-.PHONY: test-nodes test-xsltproc accept-nodes
+.PHONY: test-nodes diff-nodes test-xsltproc accept-nodes
 
 .c.test:
 	$(AM_V_CC)$(LTCOMPILE) -MT $@ -MD -MP -MF $(DEPDIR)/$*.Tpo -o $@ $<
