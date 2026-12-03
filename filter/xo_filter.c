@@ -2982,6 +2982,12 @@ xo_eval_cast_string (xo_handle_t *xop UNUSED, xo_filter_t *xfp,
     return xo_strdup(bp);
 }
 
+char *
+xo_eval_number_string (double val)
+{
+    return xo_eval_cast_string(NULL, NULL, xo_eval_value_float(0, val));
+}
+
 static void
 xo_eval_dump_value (xo_handle_t *xop UNUSED, xo_filter_t *xfp UNUSED,
 		     xo_eval_value_t value,
@@ -4949,6 +4955,142 @@ xo_eval_function (XO_EVAL_ARGS)
 }
 
 /*
+ * The typed function hook, when the backend's ops are new enough to
+ * have it.
+ */
+static xo_eval_ext_fn2_t
+xo_eval_find_function2 (xo_filter_data_t *dp, xo_filter_data_ops_t *ops,
+			const char *name, int *nargs, int *min_args)
+{
+    if (ops == NULL || ops->xfdo_version < 8
+	    || ops->xfdo_find_function2 == NULL)
+	return NULL;
+
+    return ops->xfdo_find_function2(dp, name, nargs, min_args);
+}
+
+/*
+ * Make a typed argument from a value.  Strings and node-sets are
+ * borrowed from the value, which outlives the call.  A type with no
+ * typed equivalent is cast to a string, returned in *freep for the
+ * caller to free.
+ */
+static xo_eval_ext_value_t
+xo_eval_value_to_ext (xo_handle_t *xop, xo_filter_t *xfp,
+		      xo_eval_value_t value, char **freep)
+{
+    xo_eval_ext_value_t ext = { .xee_type = XO_EVAL_EXT_STRING };
+
+    *freep = NULL;
+
+    if (value.xev_flags & XEVF_MISSING) {
+	ext.xee_type = XO_EVAL_EXT_MISSING;
+	return ext;
+    }
+
+    switch (value.xev_type) {
+    case C_STRING:
+    case C_DSTRING:
+	ext.xee_str = value.xev_str ? value.xev_str : "";
+	break;
+
+    case C_BOOLEAN:
+	ext.xee_type = XO_EVAL_EXT_BOOLEAN;
+	ext.xee_bool = value.xev_int64 ? 1 : 0;
+	break;
+
+    case C_INT64:
+	ext.xee_type = XO_EVAL_EXT_NUMBER;
+	ext.xee_num = (double) value.xev_int64;
+	break;
+
+    case C_UINT64:
+	ext.xee_type = XO_EVAL_EXT_NUMBER;
+	ext.xee_num = (double) value.xev_uint64;
+	break;
+
+    case C_FLOAT:
+	ext.xee_type = XO_EVAL_EXT_NUMBER;
+	ext.xee_num = value.xev_float;
+	break;
+
+    case C_NAN:
+	ext.xee_type = XO_EVAL_EXT_NUMBER;
+	ext.xee_num = NAN;
+	break;
+
+    case C_NODESET:
+	ext.xee_type = XO_EVAL_EXT_NODESET;
+	ext.xee_ns = (xo_eval_ns_t) value.xev_uint64;
+	break;
+
+    default:
+	*freep = xo_eval_cast_string(xop, xfp, value);
+	ext.xee_str = *freep;
+    }
+
+    return ext;
+}
+
+/*
+ * Call a typed extension function.  The values in argv are freed by
+ * our caller, after we return, so the borrowed strings and node-sets
+ * stay valid for the whole call.
+ */
+static xo_eval_value_t
+xo_eval_call_external2 (xo_handle_t *xop, xo_filter_t *xfp,
+			xo_eval_ext_fn2_t fn2, int argc,
+			xo_eval_value_t *argv)
+{
+    xo_eval_ext_value_t *args = alloca(argc * sizeof(*args));
+    char **frees = alloca(argc * sizeof(*frees));
+
+    for (int i = 0; i < argc; i++)
+	args[i] = xo_eval_value_to_ext(xop, xfp, argv[i], &frees[i]);
+
+    xo_eval_ext_value_t rv = fn2(xfp->xf_data, argc, args);
+
+    for (int i = 0; i < argc; i++)
+	xo_free(frees[i]);
+
+    return xo_eval_value_from_ext(rv);
+}
+
+char *
+xo_eval_ext_string (xo_filter_data_t *dp, xo_filter_data_ops_t *ops,
+		    const xo_eval_ext_value_t *xeep)
+{
+    const char *str = "";
+
+    switch (xeep->xee_type) {
+    case XO_EVAL_EXT_STRING:
+	if (xeep->xee_str)
+	    str = xeep->xee_str;
+	break;
+
+    case XO_EVAL_EXT_NUMBER:
+	return xo_eval_cast_string(NULL, NULL,
+				   xo_eval_value_float(0, xeep->xee_num));
+
+    case XO_EVAL_EXT_BOOLEAN:
+	str = xeep->xee_bool ? "true" : "false";
+	break;
+
+    case XO_EVAL_EXT_NODESET:
+	if (ops != NULL && ops->xfdo_ns_count != NULL
+		&& ops->xfdo_ns_count(dp, xeep->xee_ns) != 0) {
+	    xo_eval_node_t node = ops->xfdo_ns_get(dp, xeep->xee_ns, 0);
+	    str = ops->xfdo_string_value(dp, node);
+	    if (str == NULL)
+		str = "";
+	}
+	break;
+    }
+
+    return xo_strdup(str);
+}
+
+/*
  * Runtime op for a function call resolved at compile time by a
  * dynamic-load backend's xfdo_find_function hook (e.g. libslax's
  * "slax:" extension functions; see xo_eval_compile_function() below).
@@ -4964,7 +5106,7 @@ xo_eval_func_external (XO_EVAL_ARGS)
     xo_filter_data_t *dp = xfp->xf_data;
     xo_filter_data_ops_t *ops = xfp->xf_ops;
 
-    if (ops == NULL || ops->xfdo_find_function == NULL)
+    if (ops == NULL)
 	return xo_eval_value_invalid();
 
     const char *str = xo_xparse_str(&xfp->xf_xd, xnp->xn_str);
@@ -4972,15 +5114,24 @@ xo_eval_func_external (XO_EVAL_ARGS)
 	return xo_eval_value_invalid();
 
     int nargs, min_args;
-    xo_eval_ext_fn_t fn = ops->xfdo_find_function(dp, str, &nargs, &min_args);
+    xo_eval_ext_fn2_t fn2 = xo_eval_find_function2(dp, ops, str,
+						   &nargs, &min_args);
+    if (fn2 != NULL)
+	return xo_eval_call_external2(xop, xfp, fn2, argc, argv);
+
+    xo_eval_ext_fn_t fn = NULL;
+    if (ops->xfdo_find_function != NULL)
+	fn = ops->xfdo_find_function(dp, str, &nargs, &min_args);
     if (fn == NULL) {
 	xo_eval_fail(xfp, "unknown function in filter expression: '%s'", str);
 	return xo_eval_value_invalid();
     }
 
+    /* A missing value has no type, so it's "", as for the typed hook */
     const char **args = alloca(argc * sizeof(*args));
     for (int i = 0; i < argc; i++)
-	args[i] = xo_eval_cast_string(xop, xfp, argv[i]);
+	args[i] = (argv[i].xev_flags & XEVF_MISSING) ? xo_strdup("")
+	    : xo_eval_cast_string(xop, xfp, argv[i]);
 
     xo_eval_ext_value_t rv = fn(dp, argc, args);
 
@@ -5488,8 +5639,8 @@ xo_eval_compile_check_arity (xo_filter_data_t *dp, xo_filter_data_ops_t *ops,
  * then emits one instruction with a static argc, matching the
  * argv[]-based convention the rest of the operations already use.
  *
- * A name that matches no built-in falls back to ops->xfdo_find_function,
- * giving a dynamic-load backend (e.g. libslax's "slax:" namespace
+ * A name that matches no built-in falls back to the backend's
+ * xfdo_find_function2 or xfdo_find_function, giving a dynamic-load backend (e.g. libslax's "slax:" namespace
  * functions) a chance to resolve it; see that hook's doc comment in
  * xo_filter.h and xo_eval_func_external()'s above.  Only the arity
  * (returned by the hook itself) is used at compile time -- the
@@ -5541,24 +5692,22 @@ xo_eval_compile_function (xo_eval_prog_t *prog, xo_xparse_data_t *xdp,
 	    >= 0 ? 0 : -1;
     }
 
-    if (ops != NULL && ops->xfdo_find_function != NULL) {
-	int nargs, min_args;
-	xo_eval_ext_fn_t fn = ops->xfdo_find_function(dp, str,
-						       &nargs, &min_args);
-	if (fn != NULL) {
-	    int argc = xo_eval_compile_function_args(prog, xdp, xnp, dp, ops);
-	    if (argc < 0)
-		return -1;
+    int nargs, min_args;
+    if (xo_eval_find_function2(dp, ops, str, &nargs, &min_args) != NULL
+	    || (ops != NULL && ops->xfdo_find_function != NULL
+		&& ops->xfdo_find_function(dp, str, &nargs, &min_args))) {
+	int argc = xo_eval_compile_function_args(prog, xdp, xnp, dp, ops);
+	if (argc < 0)
+	    return -1;
 
-	    if (xo_eval_compile_check_arity(dp, ops, xdp, id, str, argc,
-					     nargs, min_args) < 0)
-		return -1;
+	if (xo_eval_compile_check_arity(dp, ops, xdp, id, str, argc,
+					 nargs, min_args) < 0)
+	    return -1;
 
-	    int flags = (nargs >= 0) ? XEIF_CHECK_MISSING : 0;
+	int flags = (nargs >= 0) ? XEIF_CHECK_MISSING : 0;
 
-	    return xo_eval_prog_emit(prog, xo_eval_func_external, id,
-				      argc, flags) >= 0 ? 0 : -1;
-	}
+	return xo_eval_prog_emit(prog, xo_eval_func_external, id,
+				  argc, flags) >= 0 ? 0 : -1;
     }
 
     xo_eval_compile_fail(dp, ops, xdp, id,
@@ -6468,7 +6617,31 @@ typedef struct xo_eval_reach_state_s {
     const char *xrs_why;
     unsigned xrs_line;
     unsigned xrs_col;
+    int xrs_depth;		/* Levels the context lies below the base */
+    int xrs_doc_depth;		/* The base's depth in the document, or -1 */
+    int xrs_level;		/* Least level of the last path's nodes */
+
+    /*
+     * Names of the levels from the base down to the context, for
+     * xrs_namesp's reports.  xrs_known says how many are right, or -1
+     * for none; xrs_lost says the context's own depth isn't known, so
+     * no more can be learned below it.  The xrs_top_* fields are the
+     * same for the expression's context (current()), and xrs_last_*
+     * hold the last path's result.
+     */
+    xo_eval_reach_names_t *xrs_namesp;
+    const char **xrs_names;
+    int xrs_known;
+    int xrs_lost;
+    const char **xrs_top_names;
+    int xrs_top_known;
+    int xrs_top_depth;
+    const char *xrs_last_names[XO_REACH_NAMES_MAX];
+    int xrs_last_known;
 } xo_eval_reach_state_t;
+
+/* A level above the base node: somewhere on its spine */
+#define XO_REACH_LEVEL_SPINE (-1)
 
 static xo_eval_reach_t
 xo_eval_reach_node (xo_eval_reach_state_t *xrsp, xo_xparse_node_id_t id,
@@ -6553,9 +6726,96 @@ xo_eval_reach_axis_why (xo_eval_reach_state_t *xrsp, xo_xparse_node_t *xnp)
 }
 
 /*
+ * Report a read of the node at 'level' below the base node (or its
+ * subtree, if 'all' is set), named by names[0 .. level - 1].  Past what
+ * is known of the names, the read is of the subtree at the last known
+ * level.
+ */
+static void
+xo_eval_reach_report (xo_eval_reach_state_t *xrsp, const char **names,
+		      int known, int lost, int level, int all)
+{
+    xo_eval_reach_names_t *xrnp = xrsp->xrs_namesp;
+
+    if (xrnp == NULL || known < 0 || level < 0)
+	return;
+
+    if (lost || level > known) {
+	if (level > known)
+	    level = known;
+	all = TRUE;
+    }
+
+    xrnp->xrn_fn(xrnp->xrn_opaque, names, level, all);
+}
+
+/* Where nodes at 'level' below the base node lie, as one reach bit */
+static xo_eval_reach_t
+xo_eval_reach_level_where (int level)
+{
+    if (level < 0)
+	return XO_REACH_SPINE;
+
+    return (level > 0) ? XO_REACH_SUBTREE : XO_REACH_SELF;
+}
+
+/*
+ * The reach of a predicate on nodes at 'level', named by 'names' as
+ * a path's are.  Below the spine, the predicate is measured from those
+ * nodes' own level, so a ".." in it stays inside the subtree while it
+ * can.
+ */
+static xo_eval_reach_t
+xo_eval_reach_pred (xo_eval_reach_state_t *xrsp, xo_xparse_node_id_t pred,
+		    int level, const char **names, int known, int lost)
+{
+    xo_xparse_data_t *xdp = xrsp->xrs_xdp;
+    xo_xparse_node_id_t contents = xo_xparse_node_contents(xdp, pred);
+    int depth = xrsp->xrs_depth;
+    int saved_level = xrsp->xrs_level;
+    const char **saved_names = xrsp->xrs_names;
+    int saved_known = xrsp->xrs_known;
+    int saved_lost = xrsp->xrs_lost;
+    xo_eval_reach_t reach;
+
+    xrsp->xrs_names = names;
+    xrsp->xrs_known = known;
+    xrsp->xrs_lost = lost;
+
+    if (level >= 0) {
+	xrsp->xrs_depth = level;
+	reach = xo_eval_reach_node(xrsp, contents, FALSE);
+    } else {
+	/* Nothing on the spine is named */
+	xrsp->xrs_depth = 0;
+	xrsp->xrs_known = -1;
+	reach = xo_eval_reach_compose(xrsp, pred, XO_REACH_SPINE,
+			      xo_eval_reach_node(xrsp, contents, FALSE));
+    }
+
+    xrsp->xrs_depth = depth;
+    xrsp->xrs_level = saved_level;
+    xrsp->xrs_names = saved_names;
+    xrsp->xrs_known = saved_known;
+    xrsp->xrs_lost = saved_lost;
+    return reach;
+}
+
+/*
  * The reach of a path: the members chained from 'id', or only 'id'
  * itself when 'single' is set (a bare step, whose xn_next is a sibling
  * operand).
+ *
+ * The path's nodes are followed by their level below the base node,
+ * starting from the context's (xrs_depth): a child step adds one and
+ * a parent step takes one away, so ".." from a node deep enough is
+ * still in the subtree.  A negative level is the spine, where a step
+ * down leaves the reach.  The least level of the result is left in
+ * xrs_level.
+ *
+ * The path's names start as its context's and follow its steps, while
+ * they're known: after a descendant axis or a "*", the depth of the
+ * nodes isn't known, so reads are of the whole subtree that was.
  */
 static xo_eval_reach_t
 xo_eval_reach_path (xo_eval_reach_state_t *xrsp, xo_xparse_node_id_t id,
@@ -6564,27 +6824,78 @@ xo_eval_reach_path (xo_eval_reach_state_t *xrsp, xo_xparse_node_id_t id,
     xo_xparse_data_t *xdp = xrsp->xrs_xdp;
     xo_xparse_token_t type = xo_xparse_node_type(xdp, id);
     xo_eval_reach_t reach = XO_REACH_SELF;
-    xo_eval_reach_t where = XO_REACH_SELF;
     xo_xparse_node_id_t last = id;
     int on_attr = FALSE;
+    int level = xrsp->xrs_depth;
+    const char *names[XO_REACH_NAMES_MAX];
+    int known = xrsp->xrs_known;
+    int lost = xrsp->xrs_lost;
+    int doc_depth = xrsp->xrs_doc_depth;
+    int absolute = (type == C_ABSOLUTE || type == C_DESCENDANT);
+    int at_doc = absolute;
 
-    if (type == C_ABSOLUTE)
-	return xo_eval_reach_other(xrsp, id, "an absolute path");
-    if (type == C_DESCENDANT)
+    if (known > 0)
+	memcpy(names, xrsp->xrs_names, known * sizeof(names[0]));
+
+    xrsp->xrs_level = XO_REACH_LEVEL_SPINE;
+
+    if (type == C_DESCENDANT && doc_depth != 0)
 	return xo_eval_reach_other(xrsp, id, "\"//\" from the root");
 
-    if (!xo_eval_is_step_type(type)) {
-	/* A primary expression: "$v/x", "(a | b)[1]" */
+    if (absolute) {
+	/*
+	 * The path starts at the document node, doc_depth levels above
+	 * the base.  Its names are the base's only when that's the
+	 * document node itself.
+	 */
+	level = (doc_depth >= 0) ? -doc_depth : XO_REACH_LEVEL_SPINE;
+	known = (doc_depth == 0) ? 0 : -1;
+	lost = FALSE;
+	if (type == C_ABSOLUTE)
+	    id = single ? 0 : xo_xparse_node(xdp, id)->xn_next;
+	reach |= xo_eval_reach_level_where(level);
+
+    } else if (!xo_eval_is_step_type(type)) {
+	/*
+	 * A primary expression: "$v/x", "(a | b)[1]".  A variable's
+	 * nodes are taken to be in the subtree, at level 0 or below.
+	 */
 	reach = xo_eval_reach_node(xrsp, id, FALSE);
-	where = xo_eval_reach_where(reach);
-	id = single ? 0 : xo_xparse_node(xdp, id)->xn_next;
+	xo_eval_reach_t where = xo_eval_reach_where(reach);
+	if (where == XO_REACH_SPINE)
+	    level = XO_REACH_LEVEL_SPINE;
+	else
+	    level = (where == XO_REACH_SUBTREE) ? 1 : 0;
+
+	/*
+	 * A variable's nodes were kept whole when it was bound.
+	 * current() is the expression's context; for anything else,
+	 * only its level is guessed.
+	 */
+	xo_xparse_node_t *pnp = xo_xparse_node(xdp, id);
+	const char *fname = (type == T_FUNCTION_NAME)
+	    ? xo_xparse_str(xdp, pnp->xn_str) : NULL;
+	if (type == T_VAR) {
+	    known = -1;
+	} else if (fname && xo_streq(fname, "current")
+		   && pnp->xn_contents == 0) {
+	    level = xrsp->xrs_top_depth;
+	    known = xrsp->xrs_top_known;
+	    lost = FALSE;
+	    if (known > 0)
+		memcpy(names, xrsp->xrs_top_names, known * sizeof(names[0]));
+	} else {
+	    known = 0;
+	    lost = TRUE;
+	}
+
+	id = single ? 0 : pnp->xn_next;
 
 	for ( ; id && xo_xparse_node_type(xdp, id) == C_PREDICATE;
-	      id = xo_xparse_node(xdp, id)->xn_next) {
-	    xo_eval_reach_t rel = xo_eval_reach_node(xrsp,
-				    xo_xparse_node_contents(xdp, id), FALSE);
-	    reach |= xo_eval_reach_compose(xrsp, id, where, rel);
-	}
+	      id = xo_xparse_node(xdp, id)->xn_next)
+	    reach |= xo_eval_reach_pred(xrsp, id, level, names, known, lost);
+    } else {
+	reach |= xo_eval_reach_level_where(level);
     }
 
     for ( ; id; id = single ? 0 : xo_xparse_node(xdp, id)->xn_next) {
@@ -6613,44 +6924,92 @@ xo_eval_reach_path (xo_eval_reach_state_t *xrsp, xo_xparse_node_id_t id,
 	case XO_AXIS_CHILD:
 	case XO_AXIS_DESCENDANT:
 	case XO_AXIS_DESCENDANT_OR_SELF:
-	    if (where == XO_REACH_SPINE)
-		return reach | xo_eval_reach_other(xrsp, id,
-					    "a step down from an ancestor");
-	    where = XO_REACH_SUBTREE;
 	    on_attr = FALSE;
+	    if (level < 0 && at_doc && axis == XO_AXIS_CHILD) {
+		/* The root element is the base or one of its ancestors */
+		if (doc_depth >= 0)
+		    level += 1;
+		break;
+	    }
+
+	    if (level < 0)
+		return reach | xo_eval_reach_other(xrsp, id, absolute
+					    ? "an absolute path"
+					    : "a step down from an ancestor");
+
+	    if (axis == XO_AXIS_CHILD && ntest == XO_NTEST_TEXT) {
+		/* Text is kept with its element */
+		on_attr = TRUE;
+		level += 1;
+		break;
+	    }
+
+	    if (axis != XO_AXIS_CHILD || ntest != XO_NTEST_NAME
+		    || name == NULL) {
+		xo_eval_reach_report(xrsp, names, known, lost, level, TRUE);
+		lost = TRUE;
+	    } else if (!lost && known == level) {
+		if (level < XO_REACH_NAMES_MAX) {
+		    names[level] = name;
+		    known += 1;
+		} else {
+		    lost = TRUE;
+		}
+	    }
+
+	    /* descendant-or-self includes the node itself */
+	    if (axis == XO_AXIS_DESCENDANT_OR_SELF)
+		reach |= XO_REACH_SUBTREE;
+	    else
+		level += 1;
+
+	    xo_eval_reach_report(xrsp, names, known, lost, level, FALSE);
 	    break;
 
 	case XO_AXIS_PARENT:
-	    /* The parent of a descendant is in the subtree */
-	    if (where != XO_REACH_SUBTREE)
-		where = XO_REACH_SPINE;
+	    if (level >= 0)
+		level -= 1;
+	    if (known > level)
+		known = (level >= 0) ? level : 0;
 	    on_attr = FALSE;
 	    break;
 
 	default:
-	    where = XO_REACH_SPINE;
+	    level = XO_REACH_LEVEL_SPINE;
 	    on_attr = FALSE;
 	    break;
 	}
 
-	reach |= where;
+	at_doc = FALSE;
+	reach |= xo_eval_reach_level_where(level);
 
 	for ( ; pred && xo_xparse_node_type(xdp, pred) == C_PREDICATE;
-	      pred = xo_xparse_node(xdp, pred)->xn_next) {
-	    xo_eval_reach_t rel = xo_eval_reach_node(xrsp,
-				    xo_xparse_node_contents(xdp, pred), FALSE);
-	    reach |= xo_eval_reach_compose(xrsp, pred, where, rel);
-	}
+	      pred = xo_xparse_node(xdp, pred)->xn_next)
+	    reach |= xo_eval_reach_pred(xrsp, pred, level, names, known,
+					lost);
     }
 
     /* A node's string value is the text of its whole subtree */
     if (value && !on_attr) {
-	if (where == XO_REACH_SELF)
+	if (level >= 0) {
 	    reach |= XO_REACH_SUBTREE;
-	else if (where == XO_REACH_SPINE)
-	    reach |= xo_eval_reach_other(xrsp, last,
-					 "the string value of an ancestor");
+	    xo_eval_reach_report(xrsp, names, known, lost, level, TRUE);
+	} else {
+	    reach |= xo_eval_reach_other(xrsp, last, absolute
+					 ? "the string value of a node"
+					 " above the context, from the root"
+					 : "the string value of an ancestor");
+	}
     }
+
+    xrsp->xrs_level = level;
+
+    /* After a lost depth, even a level that's named isn't known */
+    if (lost && known >= level)
+	known = level - 1;
+    xrsp->xrs_last_known = (known < 0) ? -1 : known;
+    if (known > 0)
+	memcpy(xrsp->xrs_last_names, names, known * sizeof(names[0]));
 
     return reach;
 }
@@ -6751,12 +7110,50 @@ xo_eval_reach_node (xo_eval_reach_state_t *xrsp, xo_xparse_node_id_t id,
 }
 
 xo_eval_reach_t
-xo_eval_reach (xo_xparse_data_t *xdp, xo_xparse_node_id_t root, int value,
-		const char **whyp, unsigned *linep, unsigned *colp)
+xo_eval_reach_depth (xo_xparse_data_t *xdp, xo_xparse_node_id_t root,
+		      int value, int depth, int doc_depth, int *levelp,
+		      xo_eval_reach_names_t *xrnp, const char **whyp,
+		      unsigned *linep, unsigned *colp)
 {
-    xo_eval_reach_state_t xrs = { .xrs_xdp = xdp };
+    int known = -1;
+
+    if (xrnp) {
+	known = xrnp->xrn_known;
+	if (known > depth)
+	    known = depth;
+	if (known > XO_REACH_NAMES_MAX)
+	    known = XO_REACH_NAMES_MAX;
+    }
+
+    xo_eval_reach_state_t xrs = {
+	.xrs_xdp = xdp,
+	.xrs_depth = depth,
+	.xrs_doc_depth = doc_depth,
+	.xrs_level = XO_REACH_LEVEL_SPINE,
+	.xrs_namesp = xrnp,
+	.xrs_names = xrnp ? xrnp->xrn_names : NULL,
+	.xrs_known = known,
+	.xrs_lost = (known < depth),
+	.xrs_top_names = xrnp ? xrnp->xrn_names : NULL,
+	.xrs_top_known = known,
+	.xrs_top_depth = depth,
+	.xrs_last_known = -1,
+    };
     xo_eval_reach_t reach = xo_eval_reach_node(&xrs, root, value);
 
+    /* Only a path's nodes have a known level */
+    xo_xparse_token_t type = xo_xparse_node_type(xdp, root);
+    int is_path = (type == C_PATH || xo_eval_is_step_type(type));
+
+    if (levelp)
+	*levelp = is_path ? xrs.xrs_level : XO_REACH_LEVEL_SPINE;
+
+    if (xrnp) {
+	xrnp->xrn_known = is_path ? xrs.xrs_last_known : -1;
+	if (xrnp->xrn_known > 0)
+	    memcpy(xrnp->xrn_names, xrs.xrs_last_names,
+		   xrnp->xrn_known * sizeof(xrs.xrs_last_names[0]));
+    }
     if (whyp)
 	*whyp = xrs.xrs_why;
     if (linep)
@@ -6765,6 +7162,14 @@ xo_eval_reach (xo_xparse_data_t *xdp, xo_xparse_node_id_t root, int value,
 	*colp = xrs.xrs_col;
 
     return reach;
+}
+
+xo_eval_reach_t
+xo_eval_reach (xo_xparse_data_t *xdp, xo_xparse_node_id_t root, int value,
+		const char **whyp, unsigned *linep, unsigned *colp)
+{
+    return xo_eval_reach_depth(xdp, root, value, 0, -1, NULL, NULL, whyp,
+			       linep, colp);
 }
 
 /*
@@ -7859,6 +8264,12 @@ xo_filter_data_t *
 xo_filter_get_data_ptr (xo_filter_t *xfp)
 {
     return xfp ? xfp->xf_data : NULL;
+}
+
+const xo_eval_ctx_t *
+xo_filter_eval_context (xo_filter_t *xfp)
+{
+    return &xfp->xf_ctx;
 }
 
 xo_filter_data_ops_t *
