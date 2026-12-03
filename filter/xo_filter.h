@@ -206,7 +206,16 @@ typedef struct xo_eval_ctx_s {
 typedef xo_eval_ext_value_t
     (*xo_eval_ext_fn_t)(xo_filter_data_t *dp, int argc, const char **argv);
 
-#define XO_FILTER_DATA_OPS_VERSION 7
+/*
+ * An extension function that takes typed arguments.  libxo owns the
+ * arguments: strings and node-sets are valid only during the call, and
+ * the function must not free them.
+ */
+typedef xo_eval_ext_value_t
+    (*xo_eval_ext_fn2_t)(xo_filter_data_t *dp, int argc,
+			 const xo_eval_ext_value_t *argv);
+
+#define XO_FILTER_DATA_OPS_VERSION 8
 
 typedef struct xo_filter_data_ops_s {
     uint32_t       xfdo_version;
@@ -293,10 +302,32 @@ typedef struct xo_filter_data_ops_s {
 			    xo_eval_node_t);
     xo_eval_ext_value_t (*xfdo_variable_value)(xo_filter_data_t *,
 					       const char *, ssize_t);
+
+    /*
+     * Version 8: typed extension functions.  xfdo_find_function2 is
+     * xfdo_find_function with typed arguments: numbers, booleans and
+     * missing values keep their types, and a node-set is passed as the
+     * backend's own handle (when the backend has node-set ops).  It's
+     * tried before xfdo_find_function.  libxo reads it only when
+     * xfdo_version is 8 or more.
+     */
+    xo_eval_ext_fn2_t (*xfdo_find_function2)(xo_filter_data_t *,
+					     const char *name,
+					     int *nargs, int *min_args);
 } xo_filter_data_ops_t;
 
 /* Default data ops: heap allocation + xparse string-table name resolution */
 extern xo_filter_data_ops_t xo_filter_data_ops_default;
+
+/*
+ * The string value of a typed argument, as XPath's string() makes it
+ * and as the string-only hook gets it.  A node-set needs the backend's
+ * node-set ops in 'ops'.  A missing value is "".  The caller frees the
+ * result with xo_free().
+ */
+char *
+xo_eval_ext_string (xo_filter_data_t *dp, xo_filter_data_ops_t *ops,
+		    const xo_eval_ext_value_t *xeep);
 
 #define XO_FILTER_DEFAULT_ARGS xop, xfp
 #define XO_FILTER_DEFAULT_SIGNATURE \
@@ -353,6 +384,20 @@ xo_filter_parse_expr (xo_handle_t *xop, xo_filter_t *xfp, const char *expr);
 /* Return the opaque data pointer set by xo_filter_create_with_data. */
 xo_filter_data_t *
 xo_filter_get_data_ptr (xo_filter_t *xfp);
+
+/*
+ * A number as XPath's string() writes it ("2", "0.1", "NaN").  The
+ * caller frees the result.
+ */
+char *
+xo_eval_number_string (double val);
+
+/*
+ * The XPath context of the evaluation now running: an extension
+ * function uses it to find the context node it was called at.
+ */
+const xo_eval_ctx_t *
+xo_filter_eval_context (xo_filter_t *xfp);
 
 /* Return the ops vtable set by xo_filter_create_with_data. */
 xo_filter_data_ops_t *
@@ -571,6 +616,48 @@ typedef uint8_t xo_eval_reach_t;
 xo_eval_reach_t
 xo_eval_reach (struct xo_xparse_data_s *xdp, ssize_t root, int value,
 		const char **whyp, unsigned *linep, unsigned *colp);
+
+/*
+ * xo_eval_reach_depth:
+ *   xo_eval_reach for a context node that lies at least 'depth' levels
+ *   below the node the reach is measured from (a loop item, from its
+ *   template's context), so a ".." that stays at or below that node is
+ *   in the subtree.  If 'levelp' is non-NULL, it gets the least level
+ *   of the result's nodes below that node, when the expression is a
+ *   path that stays at or below it, and -1 otherwise.
+ *
+ *   'doc_depth' is the base node's depth in the document (0 for the
+ *   document node), or -1 if unknown.  An absolute path starts that
+ *   many levels above the base, and its step to the root element
+ *   reads the spine; a leading "//" is allowed only from the document
+ *   node.
+ *
+ *   If 'xrnp' is non-NULL, its function is told which nodes below the
+ *   base node the expression reads, by their names from the base down:
+ *   (names, count, FALSE) for the element at the end of that path, and
+ *   (names, count, TRUE) for its whole subtree.  xrn_names holds the
+ *   context's names on entry, and the result's on return, with
+ *   xrn_known saying how many are known; a deeper level's read is
+ *   reported as the whole subtree at the last known one.  Nothing is
+ *   reported for a path that starts at a variable.
+ */
+typedef void (*xo_eval_reach_fn_t)(void *opaque, const char **names,
+				   int count, int all);
+
+#define XO_REACH_NAMES_MAX 32	/* Levels named below the base node */
+
+typedef struct xo_eval_reach_names_s {
+    xo_eval_reach_fn_t xrn_fn;	/* Called for each read */
+    void *xrn_opaque;		/* Passed to xrn_fn */
+    const char **xrn_names;	/* XO_REACH_NAMES_MAX entries */
+    int xrn_known;		/* Names known in xrn_names, or -1 for none */
+} xo_eval_reach_names_t;
+
+xo_eval_reach_t
+xo_eval_reach_depth (struct xo_xparse_data_s *xdp, ssize_t root, int value,
+		      int depth, int doc_depth, int *levelp,
+		      xo_eval_reach_names_t *xrnp,
+		      const char **whyp, unsigned *linep, unsigned *colp);
 
 char *
 xo_eval_prog_run_simple (xo_handle_t *xop, xo_filter_t *xfp,
