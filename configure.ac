@@ -578,7 +578,7 @@ case $host_os in
 	XO_LIBEXT=dylib
 	;;
      Linux*|linux*)
-        CFLAGS="-D_GNU_SOURCE $CFLAGS"
+        CPPFLAGS="-D_GNU_SOURCE $CPPFLAGS"
 	XO_LIBEXT=so
 	;;
      cygwin*|CYGWIN*)
