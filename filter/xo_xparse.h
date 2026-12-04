@@ -39,7 +39,7 @@ typedef struct xo_xparse_node_s {
 } xo_xparse_node_t;
 
 /* Flags for xn_flags */
-#define XXPF_USES_DOT  (1<<0)	/* A predicate that uses "." (L_DOT) */
+#define XXPF_USES_DOT  (1<<0)	/* A predicate that uses "." or text() */
 
 typedef struct xo_xparse_data_s {
     xo_handle_t *xd_xop;	/* libxo handle */
@@ -72,6 +72,7 @@ typedef struct xo_xparse_data_s {
     void *xd_warn_data;	       /* Opaque data passed to xd_warn_func */
 
     const int *xd_unsupported_tokens; /* Tokens that we don't support */
+    const struct xo_eval_reach_hook_s *xd_reach_hook; /* For xo_eval_reach */
 
     int16_t *xd_stack;		/* Parser state stack at last yylex() */
     uint32_t xd_stack_count;	/* Number of entries in xd_stack[] */
@@ -346,6 +347,14 @@ xo_xparse_yyval (xo_xparse_data_t *xdp, xo_xparse_node_id_t id);
 
 const char *
 xo_xparse_fancy_token_name (xo_xparse_token_t id);
+
+/*
+ * Report a problem with an expression through the warn function set by
+ * xo_xpath_set_warn_func (or libxo's warning, by default)
+ */
+void
+xo_xparse_warn (xo_xparse_data_t *xdp, const char *fmt, ...)
+    XO_PRINTFLIKE(2, 3);
 
 int
 xo_xpath_feature_warn_since (const char *tag, xo_xparse_data_t *xdp,
