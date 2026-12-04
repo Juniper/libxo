@@ -208,9 +208,13 @@ style::
    Format   Argument Type      Argument Contents
   ======== ================== ===============================
    %s       const char \*      UTF-8 string
-   %S       const char \*      UTF-8 string (alias for '%ls')
    %ls      const wchar_t \*   Wide character UNICODE string
-   %hs      const char *       locale-based string
+   %S       const wchar_t \*   Wide character UNICODE string
+                               (alias for '%ls')
+   %hs      const char \*      locale-based string
+   %lc      wint_t             Wide character UNICODE character
+   %C       wint_t             Wide character UNICODE character
+                               (alias for '%lc')
   ======== ================== ===============================
 
 .. admonition:: "Long", not "locale"
@@ -260,6 +264,51 @@ and a maximum of 6.  Up to ten bytes of data at the location given by
 'name' are in used in filling those columns::
 
     xo_emit("{:name/%3.10.6s}", name);
+
+.. index:: Character Sets
+
+Non-UTF-8 Locales
+~~~~~~~~~~~~~~~~~
+
+libxo decodes each string into Unicode characters and then encodes
+them for the output: UTF-8 for the XML, JSON, and HTML styles (and
+for the text style when the "utf8" flag is set), and the locale's
+character set for the text style.  In a locale that isn't UTF-8,
+such as "ko_KR.eucKR", a character the locale can't represent is
+displayed as "?".  The same is true for '%hs' bytes that aren't
+valid in the locale.  With the "warn" flag, libxo reports these.
+
+The value of a '%ls' or '%lc' argument must be a Unicode value.  On
+Linux, a wchar_t is always a Unicode value.  On FreeBSD and macOS,
+the wchar_t values that mbstowcs(3) and mbrtowc(3) return in a
+non-UTF-8 locale are locale-specific values, not Unicode, so they
+don't meet this requirement.  Pass such data in its multibyte form,
+using '%hs'.
+
+gettext(3) normally returns translations in the locale's character
+set.  libxo wants them in UTF-8, so it does its own lookups with the
+calling thread's LC_CTYPE switched to a UTF-8 locale, using
+uselocale(3).  The switch affects only that thread, only for the
+lookup, so the application's own gettext calls and other threads
+are unaffected.  libxo doesn't call bind_textdomain_codeset(3).
+libxo tries the locale names given to configure with
+"--with-utf8-locale" (a colon-separated list), then "C.UTF-8",
+"UTF-8", and "en_US.UTF-8".  If none of these exists, if the
+platform lacks uselocale(3), if libxo was configured with
+"--without-utf8-locale", or if the thread has its own locale set
+with uselocale(3), libxo converts the translations from the locale's
+character set to UTF-8 instead.  That works, but characters the
+locale can't represent are already lost by then.
+
+On macOS, libxo uses iconv(3) for these conversions.  The system
+iconv in macOS 14.4 and later quietly replaces a character it
+can't convert with a lookalike (or "?"), instead of reporting an
+error.  libxo detects this and displays "?" for the character.
+
+The number of columns a character uses comes from libxo's own copy
+of the Unicode width tables, unless libxo was built with
+"--disable-wcwidth", in which case it comes from the system's
+wcwidth(3), which can differ between platforms.
 
 .. index:: Decimal Point
 
