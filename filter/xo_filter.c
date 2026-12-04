@@ -21,6 +21,7 @@
 #include <regex.h>
 #include <sys/param.h>
 #include <math.h>
+#include <float.h>
 
 #include "xo_config.h"
 
@@ -729,6 +730,7 @@ static int xo_tmatch_try_eager(xo_handle_t *, xo_filter_t *, xo_tframe_t *,
 			       xo_xparse_node_id_t);
 static void xo_filter_force_resolve_pred(xo_handle_t *, xo_filter_t *,
 					 const char *, ssize_t);
+static inline int xo_eval_has_steps(xo_filter_data_ops_t *);
 
 /*
  * xo_eval_prog_s is fully defined much further down, with the rest of
@@ -827,6 +829,7 @@ xo_filter_data_verror (xo_filter_data_t *dp, xo_filter_data_ops_t *ops,
 typedef struct xo_filter_pred_entry_s {
     xo_xparse_node_id_t xpe_node_id;	/* predicate root node id (key) */
     xo_eval_prog_t *xpe_prog;		/* compiled program for that node */
+    xo_eval_reach_t xpe_reach;		/* XO_REACH_* bits it reads */
 } xo_filter_pred_entry_t;
 
 struct xo_filter_s {		 /* Forward/typedef decl in xo_private.h */
@@ -895,7 +898,7 @@ static const int xo_filter_default_unsupported_features[] = {
     XO_XPF_PROCESSING_INSTRUCTION, XO_XPF_TEXT, XO_XPF_DSLASH,
     XO_XPF_AXIS_NAME, XO_XPF_VAR, XO_XPF_SEQUENCE, XO_XPF_DESCENDANT,
     XO_XPF_TEST, XO_XPF_UNION, XO_XPF_NESTED_PREDICATES,
-    XO_XPF_PREDICATE_PATHS,
+    XO_XPF_PREDICATE_PATHS, XO_XPF_SIBLING_AXES,
     0
 };
 
@@ -1521,6 +1524,7 @@ static const struct {
     { XO_XPF_UNION,			C_UNION },
     { XO_XPF_NESTED_PREDICATES,		C_NESTED_PREDICATES },
     { XO_XPF_PREDICATE_PATHS,		C_PREDICATE_PATHS },
+    { XO_XPF_SIBLING_AXES,		C_SIBLING_AXES },
     { 0, 0 }
 };
 
@@ -1569,6 +1573,122 @@ xo_filter_set_unsupported_features (xo_filter_t *xfp, const int *features)
     return 0;
 }
 
+/* Return the token for feature id 'feature', or 0 if it's unknown */
+static int
+xo_filter_feature_token (int feature)
+{
+    for (int j = 0; xo_filter_feature_tokens[j].xftm_feature; j++)
+	if (xo_filter_feature_tokens[j].xftm_feature == feature)
+	    return xo_filter_feature_tokens[j].xftm_token;
+
+    return 0;
+}
+
+int
+xo_filter_allow_features (xo_filter_t *xfp, const int *features)
+{
+    for (int i = 0; features[i]; i++)
+	if (xo_filter_feature_token(features[i]) == 0)
+	    return -1;		/* unknown feature id */
+
+    int *tokens = xfp->xf_unsupported_tokens;
+    if (tokens == NULL)
+	return 0;
+
+    for (int i = 0; features[i]; i++) {
+	int token = xo_filter_feature_token(features[i]);
+	int out = 0;
+
+	for (int j = 0; tokens[j]; j++)
+	    if (tokens[j] != token)
+		tokens[out++] = tokens[j];
+	tokens[out] = 0;
+    }
+
+    return 0;
+}
+
+/*
+ * Check the predicates on one step of a match pattern.  A predicate
+ * runs with the matched node as its context, and the stream holds only
+ * that node's subtree and its ancestors' names and attributes, so a
+ * predicate that reads anything else can't be decided.  The ancestors
+ * are reachable only through a backend's xfdo_step; libxo's frames
+ * keep only what the node's own predicates read.
+ */
+static int
+xo_filter_check_step_preds (xo_filter_t *xfp, xo_xparse_data_t *xdp,
+			    xo_xparse_node_t *xnp)
+{
+    xo_xparse_node_t *cp;
+
+    for (xo_xparse_node_id_t id = xnp->xn_contents; id; id = cp->xn_next) {
+	cp = xo_xparse_node(xdp, id);
+	if (cp->xn_type != C_PREDICATE)
+	    continue;
+
+	const char *why = NULL;
+	xo_eval_reach_t reach = xo_eval_reach(xdp, cp->xn_contents, FALSE,
+					      &why, NULL, NULL);
+	if (reach & XO_REACH_OTHER) {
+	    xo_xparse_warn(xdp, "filter predicate reaches outside the "
+			   "node's subtree and ancestors (%s)",
+			   why ?: "unknown");
+	    return -1;
+	}
+
+	if ((reach & XO_REACH_SPINE) && !xo_eval_has_steps(xfp->xf_ops)) {
+	    xo_xparse_warn(xdp, "filter predicate reads an ancestor, "
+			   "which this filter can't see");
+	    return -1;
+	}
+    }
+
+    return 0;
+}
+
+/*
+ * Check the steps of the paths from 'start' on.  The trie holds a
+ * pattern as a chain of names, so a ".." or "text()" step has no place
+ * in it (and would otherwise be skipped, silently matching a different
+ * pattern).  Inside a predicate, they're fine.
+ */
+static int
+xo_filter_check_paths (xo_filter_t *xfp, xo_xparse_data_t *xdp,
+		       uint32_t start)
+{
+    for (uint32_t i = start; i < xdp->xd_paths_cur; i++) {
+	xo_xparse_node_id_t id = xdp->xd_paths[i];
+	xo_xparse_node_t *xnp = xo_xparse_node(xdp, id);
+
+	if (xnp->xn_type == C_PATH || xnp->xn_type == C_NOT)
+	    id = xnp->xn_contents;
+
+	for ( ; id; id = xnp->xn_next) {
+	    xnp = xo_xparse_node(xdp, id);
+
+	    switch (xnp->xn_type) {
+	    case L_DOTDOT:
+	    case K_TEXT:
+		xo_xparse_warn(xdp, "filter pattern step is unsupported: %s",
+			       xo_xparse_fancy_token_name(xnp->xn_type));
+		return -1;
+
+	    case C_ELEMENT:
+	    case L_ASTERISK:
+		if (xo_filter_check_step_preds(xfp, xdp, xnp) < 0)
+		    return -1;
+		break;
+
+	    default:
+		break;
+	    }
+	}
+    }
+
+    return 0;
+}
+
 /*
  * Core implementation: parse an XPath expression string and recompile the
  * trie for the given filter.  Called by both xo_filter_op_add_one (which
@@ -1591,8 +1711,13 @@ xo_filter_compile_xpath_action_priority (xo_handle_t *xop, xo_filter_t *xfp,
     int rc = xo_xparse_parse_string(xop, xdp, input, M_PARSE_FULL);
     if (rc == 0)
 	rc = xo_xpath_feature_warn_since(NULL, xdp, start, unsupported, "");
-    if (rc)
+    if (rc == 0)
+	rc = xo_filter_check_paths(xfp, xdp, (uint32_t) start);
+    if (rc) {
+	/* Drop the refused paths, so the next compile doesn't see them */
+	xdp->xd_paths_cur = start;
 	return -1;
+    }
 
     /* Grow xf_path_actions to cover the new capacity if needed */
     if (xdp->xd_paths_max > xfp->xf_path_actions_max) {
@@ -2706,6 +2831,9 @@ xo_eval_path (XO_EVAL_ARGS)
 	    step_count += 1;
 	} else if (xnp->xn_type == C_ABSOLUTE) {
 	    /* skip */
+	} else if (xnp->xn_type == K_TEXT && xnp->xn_next == 0
+		   && step_count > 0 && !last_is_attr) {
+	    /* "a/text()": a leaf's value is its text */
 	} else {
 	    xo_eval_fail(xfp, "filter: non-element path member (%s)",
 			 xo_xparse_fancy_token_name(xnp->xn_type));
@@ -3779,7 +3907,8 @@ xo_eval_op_negate (XO_EVAL_ARGS)
 
 /*
  * XPath's "div" is float division, but when integers divide evenly,
- * the result is still an integer.
+ * the result is still an integer.  Division by zero follows IEEE 754,
+ * as XPath requires: Infinity or -Infinity, or NaN for "0 div 0".
  */
 static xo_eval_value_t
 xo_eval_calc_div (XO_EVAL_CALC_ARGS)
@@ -3788,7 +3917,8 @@ xo_eval_calc_div (XO_EVAL_CALC_ARGS)
     uint64_t lu, ru;
 
     if (xo_eval_cast_float(xop, xfp, right) == 0)
-	return xo_eval_value_invalid();
+	return xo_eval_value_float(0, xo_eval_cast_float(xop, xfp, left)
+				   / xo_eval_cast_float(xop, xfp, right));
 
     if (xo_eval_get_int64(left, &li) && xo_eval_get_int64(right, &ri)
 	    && !(li == INT64_MIN && ri == -1) && li % ri == 0)
@@ -3839,23 +3969,11 @@ xo_eval_op_mul (XO_EVAL_ARGS)
 			       xo_eval_calc_mul);
 }
 
-static xo_float_t
-xo_fmod (xo_float_t x, xo_float_t y)
-{
-    if (y == 0)
-	return 0;
-
-    /*
-     * XPath's mod takes the sign of the dividend, as C's fmod() does,
-     * and fmod() works at any magnitude, where casting x / y to an
-     * integer type is undefined past that type's range.
-     */
-    return fmod(x, y);
-}
-
 /*
  * XPath's "mod" truncates, like C's '%', so the result has the sign
- * of the dividend.  As with xo_fmod, "mod 0" gives zero.
+ * of the dividend.  "mod 0" is NaN, as with IEEE 754's remainder.
+ * fmod() does both, and works at any magnitude, where casting x / y
+ * to an integer type is undefined past that type's range.
  */
 static xo_eval_value_t
 xo_eval_calc_mod (XO_EVAL_CALC_ARGS)
@@ -3863,11 +3981,14 @@ xo_eval_calc_mod (XO_EVAL_CALC_ARGS)
     int64_t li, ri;
     uint64_t lu, ru;
 
+    if (xo_eval_cast_float(xop, xfp, right) == 0)
+	return xo_eval_value_nan(0);
+
     if (xo_eval_get_int64(left, &li) && xo_eval_get_int64(right, &ri))
-	return xo_eval_value_int64((ri == 0 || ri == -1) ? 0 : li % ri);
+	return xo_eval_value_int64((ri == -1) ? 0 : li % ri);
 
     if (xo_eval_get_uint64(left, &lu) && xo_eval_get_uint64(right, &ru))
-	return xo_eval_value_uint64((ru == 0) ? 0 : lu % ru);
+	return xo_eval_value_uint64(lu % ru);
 
     /* A negative int64 is smaller than any uint64 past INT64_MAX */
     if (xo_eval_neg_big(left, right))
@@ -3878,8 +3999,8 @@ xo_eval_calc_mod (XO_EVAL_CALC_ARGS)
 	return xo_eval_value_uint64(left.xev_uint64
 				    % xo_int64_mag(right.xev_int64));
 
-    return xo_eval_value_float(0, xo_fmod(xo_eval_cast_float(xop, xfp, left),
-					  xo_eval_cast_float(xop, xfp, right)));
+    return xo_eval_value_float(0, fmod(xo_eval_cast_float(xop, xfp, left),
+				       xo_eval_cast_float(xop, xfp, right)));
 }
 
 static xo_eval_value_t
@@ -4453,6 +4574,358 @@ xo_eval_func_round (XO_EVAL_ARGS)
     return xo_eval_round_common(XO_EVAL_PASS, xo_round_half_up);
 }
 
+/*
+ * format-number() writes a number by a JDK DecimalFormat pattern,
+ * using the default decimal-format symbols.  The pattern parse and the
+ * arithmetic follow libxslt's, so the output matches it digit for
+ * digit: rounding adds half a unit and drops the remainder with
+ * fmod(), so a tie goes whichever way binary error takes it (0.125
+ * gives "0.13", 0.375 "0.37").
+ */
+#define XO_FN_PERMILLE		"\xe2\x80\xb0"	/* U+2030 */
+#define XO_FN_PERMILLE_LEN	3
+#define XO_FN_QUOTE		'\''
+#define XO_FN_DIGITS_MAX	512	/* Digits plus separators */
+
+typedef struct xo_fn_format_s {
+    int xff_int_digits;		/* '0's before the decimal point */
+    int xff_int_hash;		/* '#'s before the decimal point */
+    int xff_frac_digits;	/* '0's after it */
+    int xff_frac_hash;		/* '#'s after it */
+    int xff_group;		/* Digits per group, or -1 for none */
+    int xff_multiplier;		/* 1, 100 (percent) or 1000 (per-mille) */
+    int xff_add_decimal;	/* The pattern has a decimal point */
+} xo_fn_format_t;
+
+static int
+xo_fn_is_permille (const char *cp)
+{
+    return strncmp(cp, XO_FN_PERMILLE, XO_FN_PERMILLE_LEN) == 0;
+}
+
+/* Is this a character of a pattern's number part? */
+static int
+xo_fn_is_special (const char *cp)
+{
+    return *cp == '#' || *cp == '0' || *cp == '.' || *cp == ','
+	|| *cp == ';';
+}
+
+/*
+ * Skip a prefix or suffix, returning its length in bytes, or -1 for a
+ * bad one.  A quote makes the next character literal.  A percent or
+ * per-mille sign sets the multiplier, except in the negative pattern,
+ * where the positive one rules.
+ */
+static ssize_t
+xo_fn_affix (const char **cpp, xo_fn_format_t *xffp, int negative)
+{
+    const char *start = *cpp;
+    const char *cp = start;
+
+    while (*cp && !xo_fn_is_special(cp)) {
+	if (*cp == XO_FN_QUOTE) {
+	    cp += 1;
+	    if (*cp == '\0')
+		return -1;
+
+	} else if (*cp == '%' || xo_fn_is_permille(cp)) {
+	    if (!negative) {
+		if (xffp->xff_multiplier != 1)
+		    return -1;
+		xffp->xff_multiplier = (*cp == '%') ? 100 : 1000;
+	    }
+	}
+
+	cp += xo_utf8_len(*cp);
+    }
+
+    *cpp = cp;
+    return cp - start;
+}
+
+/* Append an affix, dropping its quotes */
+static void
+xo_fn_append_affix (xo_buffer_t *xbp, const char *cp, ssize_t len)
+{
+    const char *ep = cp + len;
+
+    while (cp < ep) {
+	if (*cp == XO_FN_QUOTE)
+	    cp += 1;
+
+	ssize_t clen = xo_utf8_len(*cp);
+	xo_buf_append(xbp, cp, clen);
+	cp += clen;
+    }
+}
+
+/*
+ * Append the digits of the whole number 'number', at least 'width'
+ * of them, with a comma every 'group' digits when 'group' is positive.
+ */
+static void
+xo_fn_append_digits (xo_buffer_t *xbp, double number, int width, int group)
+{
+    char buf[XO_FN_DIGITS_MAX];
+    char *cp = buf + sizeof(buf);
+
+    for (int i = 0; cp > buf + 1; i++) {
+	if (i >= width && fabs(number) < 1.0)
+	    break;
+
+	if (i > 0 && group > 0 && (i % group) == 0)
+	    *--cp = ',';
+
+	*--cp = '0' + (int) fmod(number, 10.0);
+	number /= 10.0;
+    }
+
+    xo_buf_append(xbp, cp, buf + sizeof(buf) - cp);
+}
+
+/*
+ * Parse the positive pattern at *cpp into xffp, returning its prefix
+ * and suffix.  Returns -1 for a bad pattern.
+ */
+static int
+xo_fn_parse (const char **cpp, xo_fn_format_t *xffp,
+	     const char **prefixp, ssize_t *prefix_lenp,
+	     const char **suffixp, ssize_t *suffix_lenp)
+{
+    const char *cp = *cpp;
+
+    *prefixp = cp;
+    *prefix_lenp = xo_fn_affix(&cp, xffp, FALSE);
+    if (*prefix_lenp < 0)
+	return -1;
+
+    for ( ; *cp && *cp != '.' && *cp != ';'; cp++) {
+	if (*cp == '#') {
+	    if (xffp->xff_int_digits > 0)
+		return -1;	/* '#' after '0' */
+	    xffp->xff_int_hash += 1;
+	} else if (*cp == '0') {
+	    xffp->xff_int_digits += 1;
+	} else if (*cp == ',') {
+	    xffp->xff_group = 0;
+	    continue;
+	} else
+	    break;
+
+	if (xffp->xff_group >= 0)
+	    xffp->xff_group += 1;
+    }
+
+    if (*cp == '.') {
+	xffp->xff_add_decimal = TRUE;
+	cp += 1;
+    }
+
+    for ( ; *cp; cp++) {
+	if (*cp == '0') {
+	    if (xffp->xff_frac_hash != 0)
+		return -1;	/* '0' after '#' */
+	    xffp->xff_frac_digits += 1;
+	} else if (*cp == '#') {
+	    xffp->xff_frac_hash += 1;
+	} else if (*cp != ',')
+	    break;
+    }
+
+    *suffixp = cp;
+    *suffix_lenp = xo_fn_affix(&cp, xffp, FALSE);
+    if (*suffix_lenp < 0 || (*cp && *cp != ';'))
+	return -1;
+
+    *cpp = cp;
+    return 0;
+}
+
+/*
+ * Parse the negative pattern after the ';' at cp: only its prefix and
+ * suffix are used.  Returns -1 for a bad pattern.
+ */
+static int
+xo_fn_parse_negative (const char *cp, xo_fn_format_t *xffp,
+		      const char **prefixp, ssize_t *prefix_lenp,
+		      const char **suffixp, ssize_t *suffix_lenp)
+{
+    cp += 1;			/* Skip the ';' */
+
+    *prefixp = cp;
+    *prefix_lenp = xo_fn_affix(&cp, xffp, TRUE);
+    if (*prefix_lenp < 0)
+	return -1;
+
+    while (*cp == '#' || *cp == '0' || *cp == '.' || *cp == ',')
+	cp += 1;
+
+    *suffixp = cp;
+    *suffix_lenp = xo_fn_affix(&cp, xffp, TRUE);
+    if (*suffix_lenp < 0 || *cp)
+	return -1;
+
+    return 0;
+}
+
+static char *
+xo_fn_format_number (double number, const char *pattern)
+{
+    xo_fn_format_t xff = { .xff_group = -1, .xff_multiplier = 1 };
+    const char *prefix = NULL, *suffix = NULL;
+    ssize_t prefix_len = 0, suffix_len = 0;
+    int default_sign = FALSE;
+    const char *cp = pattern;
+
+    if (isnan(number))
+	return xo_strdup("NaN");
+
+    int rc = xo_fn_parse(&cp, &xff, &prefix, &prefix_len,
+			 &suffix, &suffix_len);
+
+    if (rc == 0 && number < 0) {
+	if (*cp != ';') {
+	    default_sign = TRUE;
+	} else {
+	    const char *nprefix, *nsuffix;
+	    ssize_t nprefix_len, nsuffix_len;
+
+	    rc = xo_fn_parse_negative(cp, &xff, &nprefix, &nprefix_len,
+				      &nsuffix, &nsuffix_len);
+
+	    /* A negative pattern the same as the positive one is ignored */
+	    if (rc == 0 && (nprefix_len != prefix_len
+			    || nsuffix_len != suffix_len
+			    || strncmp(nprefix, prefix, prefix_len) != 0
+			    || strncmp(nsuffix, suffix, suffix_len) != 0)) {
+		prefix = nprefix;
+		prefix_len = nprefix_len;
+		suffix = nsuffix;
+		suffix_len = nsuffix_len;
+	    }
+	}
+    }
+
+    if (rc < 0) {
+	/* A bad pattern gets libxslt's default, "0.0####" */
+	bzero(&xff, sizeof(xff));
+	default_sign = (number < 0);
+	prefix_len = suffix_len = 0;
+	xff.xff_int_digits = 1;
+	xff.xff_frac_digits = 1;
+	xff.xff_frac_hash = 4;
+	xff.xff_group = -1;
+	xff.xff_multiplier = 1;
+	xff.xff_add_decimal = TRUE;
+    }
+
+    number *= (double) xff.xff_multiplier;
+    if (isinf(number))
+	return xo_strdup((number < 0) ? "-Infinity" : "Infinity");
+
+    xo_buffer_t xb;
+    xo_buf_init(&xb);
+
+    if (default_sign)
+	xo_buf_append(&xb, "-", 1);
+    xo_fn_append_affix(&xb, prefix, prefix_len);
+
+    number = fabs(number);
+    int exp10 = xff.xff_frac_digits + xff.xff_frac_hash;
+    if (exp10 > DBL_MAX_10_EXP) {
+	if (xff.xff_frac_digits > DBL_MAX_10_EXP) {
+	    xff.xff_frac_digits = DBL_MAX_10_EXP;
+	    xff.xff_frac_hash = 0;
+	} else {
+	    xff.xff_frac_hash = DBL_MAX_10_EXP - xff.xff_frac_digits;
+	}
+	exp10 = DBL_MAX_10_EXP;
+    }
+
+    double scale = pow(10.0, (double) exp10);
+    number += .5 / scale;
+    number -= fmod(number, 1 / scale);
+
+    xo_fn_append_digits(&xb, floor(number), xff.xff_int_digits,
+			xff.xff_group);
+
+    /* As in Java, ".#" acts like ".0" and ".##" like ".0#" */
+    if (xff.xff_int_digits + xff.xff_int_hash + xff.xff_frac_digits == 0
+	    && xff.xff_frac_hash > 0) {
+	xff.xff_frac_digits += 1;
+	xff.xff_frac_hash -= 1;
+    }
+
+    if (floor(number) == 0
+	    && xff.xff_int_digits + xff.xff_frac_digits == 0)
+	xo_buf_append(&xb, "0", 1);
+
+    if (xff.xff_frac_digits + xff.xff_frac_hash == 0) {
+	if (xff.xff_add_decimal)
+	    xo_buf_append(&xb, ".", 1);
+
+    } else {
+	number -= floor(number);
+	if (number != 0 || xff.xff_frac_digits != 0) {
+	    xo_buf_append(&xb, ".", 1);
+	    number = floor(scale * number + 0.5);
+
+	    int i;
+	    for (i = xff.xff_frac_hash; i > 0; i--) {
+		if (fmod(number, 10.0) >= 1.0)
+		    break;
+		number /= 10.0;
+	    }
+
+	    xo_fn_append_digits(&xb, floor(number),
+				xff.xff_frac_digits + i, 0);
+	}
+    }
+
+    xo_fn_append_affix(&xb, suffix, suffix_len);
+    xo_buf_append(&xb, "", 1);
+
+    char *res = xo_strdup(xo_buf_data(&xb, 0));
+    xo_buf_cleanup(&xb);
+    return res;
+}
+
+/*
+ * format-number(number, pattern [, name]).  Only the default
+ * decimal-format is known, so a name is an error.
+ */
+static xo_eval_value_t
+xo_eval_func_format_number (XO_EVAL_ARGS)
+{
+    if (argc < 2 || argc > 3) {
+	xo_eval_fail(xfp, "format-number: takes two or three arguments");
+	return xo_eval_value_invalid();
+    }
+
+    if (argc == 3) {
+	xo_eval_fail(xfp, "format-number: named decimal-formats "
+		     "are not supported");
+	return xo_eval_value_invalid();
+    }
+
+    xo_float_t number = xo_eval_cast_float(xop, xfp, argv[0]);
+    char *pattern = xo_eval_cast_string(xop, xfp, argv[1]);
+    char *res = xo_fn_format_number(number, pattern ? pattern : "");
+
+    xo_free(pattern);
+
+    xo_eval_value_t value = xo_eval_value_make(C_STRING, 0, 0);
+    if (res) {
+	value.xev_type = C_DSTRING;
+	value.xev_str = res;
+    } else {
+	value.xev_str = "";
+    }
+
+    return value;
+}
+
 static xo_eval_value_t
 xo_eval_func_string_length (XO_EVAL_ARGS)
 {
@@ -4846,6 +5319,7 @@ xo_eval_func_map_t xo_eval_functions[] = {
     { xo_eval_func_ends_with, "ends-with", 0, 2, 0 },
     { xo_eval_func_false, "false", 0, 0, 0 },
     { xo_eval_func_floor, "floor", 0, 1, 0 },
+    { xo_eval_func_format_number, "format-number", 0, -1, 2 },
     { xo_eval_func_isempty, "isempty", 0, 1, 0 },
     { xo_eval_func_last, "last", XEFF_NODESET, 0, 0 },
     { xo_eval_func_local_name, "local-name", XEFF_NODESET, -1, 0 },
@@ -5896,7 +6370,8 @@ static inline int
 xo_eval_axis_is_reverse (xo_eval_axis_t axis)
 {
     return (axis == XO_AXIS_PARENT || axis == XO_AXIS_ANCESTOR
-	    || axis == XO_AXIS_ANCESTOR_OR_SELF);
+	    || axis == XO_AXIS_ANCESTOR_OR_SELF
+	    || axis == XO_AXIS_PRECEDING_SIBLING);
 }
 
 /*
@@ -5922,6 +6397,8 @@ xo_eval_step_info (xo_xparse_data_t *xdp, xo_xparse_node_t *xnp,
 	{ "ancestor-or-self", XO_AXIS_ANCESTOR_OR_SELF },
 	{ "descendant", XO_AXIS_DESCENDANT },
 	{ "descendant-or-self", XO_AXIS_DESCENDANT_OR_SELF },
+	{ "following-sibling", XO_AXIS_FOLLOWING_SIBLING },
+	{ "preceding-sibling", XO_AXIS_PRECEDING_SIBLING },
 	{ NULL, 0 }
     };
     xo_xparse_node_id_t pred = xnp->xn_contents;
@@ -5959,6 +6436,10 @@ xo_eval_step_info (xo_xparse_data_t *xdp, xo_xparse_node_t *xnp,
 
     case K_NODE:
 	*ntestp = XO_NTEST_NODE;
+	break;
+
+    case K_COMMENT:
+	*ntestp = XO_NTEST_COMMENT;
 	break;
 
     case L_DOT:
@@ -6451,6 +6932,13 @@ xo_eval_compile_node (xo_eval_prog_t *prog, xo_xparse_data_t *xdp,
 	 * first node did when it was left unwrapped.
 	 */
 	xo_xparse_token_t first = xo_xparse_node_type(xdp, xnp->xn_contents);
+
+	/* A bare "text()" is the node's own value, as "." is */
+	if (first == K_TEXT
+		&& xo_xparse_node(xdp, xnp->xn_contents)->xn_next == 0)
+	    return xo_eval_prog_emit(prog, xo_eval_dot, id, 0, 0) >= 0
+		? 0 : -1;
+
 	if (first != C_ELEMENT && first != C_ATTRIBUTE)
 	    return xo_eval_compile_node(prog, xdp, xnp->xn_contents, dp, ops);
 
@@ -6937,8 +7425,9 @@ xo_eval_reach_path (xo_eval_reach_state_t *xrsp, xo_xparse_node_id_t id,
 					    ? "an absolute path"
 					    : "a step down from an ancestor");
 
-	    if (axis == XO_AXIS_CHILD && ntest == XO_NTEST_TEXT) {
-		/* Text is kept with its element */
+	    if (axis == XO_AXIS_CHILD && (ntest == XO_NTEST_TEXT
+					  || ntest == XO_NTEST_COMMENT)) {
+		/* Text and comments are kept with their element */
 		on_attr = TRUE;
 		level += 1;
 		break;
@@ -6973,6 +7462,11 @@ xo_eval_reach_path (xo_eval_reach_state_t *xrsp, xo_xparse_node_id_t id,
 		known = (level >= 0) ? level : 0;
 	    on_attr = FALSE;
 	    break;
+
+	case XO_AXIS_FOLLOWING_SIBLING:
+	case XO_AXIS_PRECEDING_SIBLING:
+	    return reach | xo_eval_reach_other(xrsp, id,
+					xo_eval_reach_axis_why(xrsp, xnp));
 
 	default:
 	    level = XO_REACH_LEVEL_SPINE;
@@ -7033,6 +7527,43 @@ xo_eval_reach_fn_is_nodal (const char *name)
     return FALSE;
 }
 
+/*
+ * The reach of the body of the function 'name', called at node 'id',
+ * from the backend's hook.  The body runs from the call's context, so
+ * its subtree is read at the context's level, and its spine is the
+ * context's ancestors: the spine, and the subtree too for those below
+ * the base node.
+ */
+static xo_eval_reach_t
+xo_eval_reach_body (xo_eval_reach_state_t *xrsp, xo_xparse_node_id_t id,
+		    const char *name)
+{
+    const xo_eval_reach_hook_t *hookp = xrsp->xrs_xdp->xd_reach_hook;
+    if (hookp == NULL || hookp->xrh_body == NULL || name == NULL)
+	return XO_REACH_SELF;
+
+    const char *why = NULL;
+    xo_eval_reach_t body = hookp->xrh_body(hookp->xrh_opaque, name, &why);
+    xo_eval_reach_t reach = XO_REACH_SELF;
+
+    if (body & XO_REACH_OTHER)
+	reach |= xo_eval_reach_other(xrsp, id, why ? why : "a function body");
+
+    if (body & XO_REACH_SPINE) {
+	reach |= XO_REACH_SPINE;
+	if (xrsp->xrs_depth > 0)
+	    reach |= XO_REACH_SUBTREE;
+    }
+
+    if (body & XO_REACH_SUBTREE) {
+	reach |= XO_REACH_SUBTREE;
+	xo_eval_reach_report(xrsp, xrsp->xrs_names, xrsp->xrs_known,
+			     xrsp->xrs_lost, xrsp->xrs_depth, TRUE);
+    }
+
+    return reach;
+}
+
 /* The reach of the chain of operands starting at 'id' */
 static xo_eval_reach_t
 xo_eval_reach_chain (xo_eval_reach_state_t *xrsp, xo_xparse_node_id_t id,
@@ -7091,8 +7622,9 @@ xo_eval_reach_node (xo_eval_reach_state_t *xrsp, xo_xparse_node_id_t id,
 		return xo_eval_reach_other(xrsp, id, "document()");
 	}
 
-	return xo_eval_reach_chain(xrsp, xnp->xn_contents,
+	xo_eval_reach_t args = xo_eval_reach_chain(xrsp, xnp->xn_contents,
 		   name == NULL || !xo_eval_reach_fn_is_nodal(name));
+	return args | xo_eval_reach_body(xrsp, id, name);
 
     case T_VAR:
     case T_NUMBER:
@@ -7162,6 +7694,160 @@ xo_eval_reach_depth (xo_xparse_data_t *xdp, xo_xparse_node_id_t root,
 	*colp = xrs.xrs_col;
 
     return reach;
+}
+
+/*
+ * The variable 'id' names, seen through parentheses, or NULL if it
+ * isn't a bare variable.
+ */
+static const char *
+xo_eval_walk_var (xo_xparse_data_t *xdp, xo_xparse_node_id_t id)
+{
+    xo_xparse_node_t *xnp = xo_xparse_node(xdp, id);
+
+    while (xnp->xn_type == C_EXPR && xnp->xn_contents) {
+	xnp = xo_xparse_node(xdp, xnp->xn_contents);
+	if (xnp->xn_next)
+	    return NULL;
+    }
+
+    if (xnp->xn_type != T_VAR)
+	return NULL;
+
+    const char *name = xo_xparse_str(xdp, xnp->xn_str);
+    if (name && name[0] == '$')
+	name += 1;
+
+    return name;
+}
+
+/*
+ * Report a path whose members are chained from 'base', if its base is
+ * a variable or a call and something follows it.
+ */
+static int
+xo_eval_walk_path (xo_xparse_data_t *xdp, xo_xparse_node_id_t base,
+		   xo_eval_walk_func_t fn, void *opaque)
+{
+    xo_xparse_node_t *xnp = xo_xparse_node(xdp, base);
+    if (xnp->xn_next == 0)
+	return 0;
+
+    xo_eval_walk_t xew = {
+	.xew_kind = XO_EVAL_WALK_PATH,
+	.xew_node = base,
+	.xew_line = xnp->xn_line,
+	.xew_col = xnp->xn_col,
+    };
+
+    if (xnp->xn_type == T_FUNCTION_NAME)
+	xew.xew_func = xo_xparse_str(xdp, xnp->xn_str);
+    else
+	xew.xew_var = xo_eval_walk_var(xdp, base);
+
+    if (xew.xew_var == NULL && xew.xew_func == NULL)
+	return 0;
+
+    for (xo_xparse_node_id_t id = xnp->xn_next; id;
+	    id = xo_xparse_node(xdp, id)->xn_next) {
+	if (xo_xparse_node_type(xdp, id) != C_PREDICATE) {
+	    xew.xew_steps = TRUE;
+	    break;
+	}
+    }
+
+    return fn(opaque, &xew);
+}
+
+/* Report a call of the function named at 'id' */
+static int
+xo_eval_walk_call (xo_xparse_data_t *xdp, xo_xparse_node_id_t id,
+		   xo_eval_walk_func_t fn, void *opaque)
+{
+    xo_xparse_node_t *xnp = xo_xparse_node(xdp, id);
+    xo_eval_walk_t xew = {
+	.xew_kind = XO_EVAL_WALK_CALL,
+	.xew_func = xo_xparse_str(xdp, xnp->xn_str),
+	.xew_node = id,
+	.xew_line = xnp->xn_line,
+	.xew_col = xnp->xn_col,
+    };
+
+    for (xo_xparse_node_id_t aid = xnp->xn_contents; aid;
+	    aid = xo_xparse_node(xdp, aid)->xn_next)
+	xew.xew_args += 1;
+
+    if (xew.xew_args == 1)
+	xew.xew_var = xo_eval_walk_var(xdp, xnp->xn_contents);
+
+    return fn(opaque, &xew);
+}
+
+static int
+xo_eval_walk_chain (xo_xparse_data_t *xdp, xo_xparse_node_id_t id,
+		    xo_eval_walk_func_t fn, void *opaque);
+
+/* Walk the node 'id' and its contents */
+static int
+xo_eval_walk_node (xo_xparse_data_t *xdp, xo_xparse_node_id_t id,
+		   xo_eval_walk_func_t fn, void *opaque)
+{
+    xo_xparse_node_t *xnp = xo_xparse_node(xdp, id);
+    int rc = 0;
+
+    switch (xnp->xn_type) {
+    case C_PATH:
+	if (xnp->xn_contents)
+	    rc = xo_eval_walk_path(xdp, xnp->xn_contents, fn, opaque);
+	break;
+
+    case T_FUNCTION_NAME:
+	rc = xo_eval_walk_call(xdp, id, fn, opaque);
+	break;
+
+    case T_VAR:
+    case T_NUMBER:
+    case T_QUOTED:
+	return 0;		/* Leaves */
+
+    default:
+	break;
+    }
+
+    if (rc)
+	return rc;
+
+    return xo_eval_walk_chain(xdp, xnp->xn_contents, fn, opaque);
+}
+
+/* Walk the chain of nodes starting at 'id' */
+static int
+xo_eval_walk_chain (xo_xparse_data_t *xdp, xo_xparse_node_id_t id,
+		    xo_eval_walk_func_t fn, void *opaque)
+{
+    for ( ; id; id = xo_xparse_node(xdp, id)->xn_next) {
+	int rc = xo_eval_walk_node(xdp, id, fn, opaque);
+	if (rc)
+	    return rc;
+    }
+
+    return 0;
+}
+
+int
+xo_eval_walk (xo_xparse_data_t *xdp, xo_xparse_node_id_t root,
+	      xo_eval_walk_func_t fn, void *opaque)
+{
+    if (root <= 0 || fn == NULL)
+	return 0;
+
+    return xo_eval_walk_node(xdp, root, fn, opaque);
+}
+
+void
+xo_eval_reach_set_hook (xo_xparse_data_t *xdp, const xo_eval_reach_hook_t *hookp)
+{
+    xdp->xd_reach_hook = hookp;
 }
 
 xo_eval_reach_t
@@ -7478,6 +8164,8 @@ xo_filter_pred_prog (xo_filter_t *xfp, xo_xparse_node_id_t root)
 	    (xfp->xf_pred_progs_count - insert_at) * sizeof(*entries));
     entries[insert_at].xpe_node_id = root;
     entries[insert_at].xpe_prog = prog;
+    entries[insert_at].xpe_reach = xo_eval_reach(&xfp->xf_xd, root, FALSE,
+						 NULL, NULL, NULL);
     xfp->xf_pred_progs_count += 1;
 
     return prog;
@@ -7572,6 +8260,36 @@ xo_filter_pred_needs (xo_xparse_data_t *xdp, xo_filter_t *xfp,
 }
 
 /*
+ * Return TRUE if a predicate in the list 'pred' must wait for the
+ * node's close.  A backend with xfdo_step answers from what it holds,
+ * so a step into the node's subtree finds nothing at open rather than
+ * coming back missing; the frame lookups say "missing" on their own.
+ */
+static int
+xo_filter_pred_defers (xo_filter_t *xfp, xo_xparse_node_id_t pred)
+{
+    xo_xparse_node_t *xnp;
+
+    if (!xo_eval_has_steps(xfp->xf_ops))
+	return FALSE;
+
+    for ( ; pred; pred = xnp->xn_next) {
+	xnp = xo_xparse_node(&xfp->xf_xd, pred);
+	if (xnp->xn_type != C_PREDICATE)
+	    continue;
+
+	if (xo_filter_pred_prog(xfp, xnp->xn_contents) == NULL)
+	    continue;		/* Fails when it's evaluated */
+
+	int slot = xo_filter_pred_prog_find(xfp, xnp->xn_contents);
+	if (xfp->xf_pred_progs[slot].xpe_reach & XO_REACH_SUBTREE)
+	    return TRUE;
+    }
+
+    return FALSE;
+}
+
+/*
  * Eagerly evaluate a predicate at instance-open time with no keys yet.
  * Returns XTFS_LIVE, XTFS_DEAD, or XTFS_PRED (predicate needs key data).
  * The caller records the match.
@@ -7587,6 +8305,9 @@ xo_tmatch_try_eager (xo_handle_t *xop, xo_filter_t *xfp,
      * Defer to key-arrival or force-resolve time.
      */
     if (xo_pred_has_trailing_cindex(xfp, pred))
+	return XTFS_PRED;
+
+    if (xo_filter_pred_defers(xfp, pred))
 	return XTFS_PRED;
 
     xo_eval_value_t result = xo_filter_pred_eval(xop, xfp, framep, pred);
