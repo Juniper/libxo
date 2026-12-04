@@ -219,6 +219,7 @@ xo_xparse_ttname_map_t xo_xparse_ttname_map[] = {
     { C_UNI_MINUS,		"Unary minus" },
     { C_NAN,			"not a number (NaN)" },
     { C_NODESET,		"node-set" },
+    { C_SIBLING_AXES,		"sibling axis ('following-sibling::')" },
     { M_ERROR,                  "invalid xpath expression" },
     { 0, NULL }
 };
@@ -415,8 +416,7 @@ xo_xparse_warn_default (void *data, const char *fmt, va_list vap)
     xo_warn_hcv(xop, -1, 0, fmt, vap);
 }
 
-XO_PRINTFLIKE(2, 3)
-static void
+void
 xo_xparse_warn (xo_xparse_data_t *xdp, const char *fmt, ...)
 {
     xo_xpath_warn_func_t func = xdp->xd_warn_func ?: xo_xparse_warn_default;
@@ -604,6 +604,16 @@ xo_xparse_dump (xo_xparse_data_t *xdp)
 /* Context flags for xo_xparse_feature_warn_* */
 #define XWF_PREDICATE	(1<<0)	/* Currently inside a predicate's contents */
 
+/* Is this axis name one of the sibling axes? */
+static int
+xo_xparse_axis_is_sibling (xo_xparse_data_t *xdp, xo_xparse_node_t *xnp)
+{
+    const char *str = xo_xparse_str(xdp, xnp->xn_str);
+
+    return str && (xo_streq(str, "following-sibling")
+		   || xo_streq(str, "preceding-sibling"));
+}
+
 static int
 xo_xparse_feature_warn_one_node (const char *tag, xo_xparse_data_t *xdp,
 				 int *map, int len,
@@ -621,6 +631,15 @@ xo_xparse_feature_warn_one_node (const char *tag, xo_xparse_data_t *xdp,
 	xo_xparse_warn(xdp, "%s%sfilter expression feature is unsupported: %s",
 		       tag ?: "", tag ? ": " : "", tname);
 	map[type] = 0;		/* Turn off, now that the user knows */
+	hit++;
+    }
+
+    if (type == T_AXIS_NAME && C_SIBLING_AXES < len
+	    && map[C_SIBLING_AXES] && xo_xparse_axis_is_sibling(xdp, xnp)) {
+	const char *tname = xo_xparse_fancy_token_name(C_SIBLING_AXES);
+	xo_xparse_warn(xdp, "%s%sfilter expression feature is unsupported: %s",
+		       tag ?: "", tag ? ": " : "", tname ?: "sibling axis");
+	map[C_SIBLING_AXES] = 0;
 	hit++;
     }
 
@@ -981,6 +1000,10 @@ xo_xparse_result_expr (xo_xparse_data_t *xdp, xo_xparse_node_id_t id)
     return 0;
 }
 
+/*
+ * Return TRUE if the expression at 'id' reads the context node's own
+ * value, through "." or "text()".
+ */
 int
 xo_xparse_node_contains_dot (xo_xparse_data_t *xdp, xo_xparse_node_id_t id)
 {
@@ -988,7 +1011,7 @@ xo_xparse_node_contains_dot (xo_xparse_data_t *xdp, xo_xparse_node_id_t id)
 
     for ( ; id; id = xnp->xn_next) {
 	xnp = xo_xparse_node(xdp, id);
-	if (xnp->xn_type == L_DOT)
+	if (xnp->xn_type == L_DOT || xnp->xn_type == K_TEXT)
 	    return TRUE;
 	if (xnp->xn_contents
 		&& xo_xparse_node_contains_dot(xdp, xnp->xn_contents))
