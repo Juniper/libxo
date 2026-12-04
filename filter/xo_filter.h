@@ -57,6 +57,7 @@
 #define XO_XPF_UNION			15 /* union of two paths ('one|two') */
 #define XO_XPF_NESTED_PREDICATES	16 /* predicates inside predicates */
 #define XO_XPF_PREDICATE_PATHS		17 /* multi-element paths in predicates */
+#define XO_XPF_SIBLING_AXES		18 /* following- and preceding-sibling */
 
 struct xo_xparse_data_s;
 
@@ -184,6 +185,8 @@ typedef uint8_t xo_eval_axis_t;
 #define XO_AXIS_ANCESTOR_OR_SELF	6
 #define XO_AXIS_DESCENDANT		7
 #define XO_AXIS_DESCENDANT_OR_SELF	8
+#define XO_AXIS_FOLLOWING_SIBLING	9
+#define XO_AXIS_PRECEDING_SIBLING	10
 
 /* Node tests for xfdo_step */
 typedef uint8_t xo_eval_ntest_t;
@@ -191,6 +194,7 @@ typedef uint8_t xo_eval_ntest_t;
 #define XO_NTEST_STAR	2	/* "*" */
 #define XO_NTEST_TEXT	3	/* "text()" */
 #define XO_NTEST_NODE	4	/* "node()" */
+#define XO_NTEST_COMMENT 5	/* "comment()" */
 
 /*
  * The XPath context for xo_eval_prog_run_ctx and xo_eval_prog_run_nodes:
@@ -531,6 +535,16 @@ int xo_filter_set_unsupported_features (xo_filter_t *xfp,
 					  const int *features);
 
 /*
+ * Remove 'features' (a zero-terminated array of XO_XPF_* ids) from the
+ * filter's current list of rejected features, so a caller can start
+ * from the default list and allow a few.  An id not in the list is
+ * ignored.  Returns 0 on success, -1 on an unknown feature id (the
+ * list is then left unchanged).
+ */
+int
+xo_filter_allow_features (xo_filter_t *xfp, const int *features);
+
+/*
  * xo_eval_compile() / xo_eval_prog_destroy() / xo_eval_prog_run_simple():
  * the xo_eval engine's entry points for a non-libxo backend (e.g. libpin)
  * that wants to compile and run its own select=/test= scalar expressions
@@ -618,6 +632,30 @@ xo_eval_reach (struct xo_xparse_data_s *xdp, ssize_t root, int value,
 		const char **whyp, unsigned *linep, unsigned *colp);
 
 /*
+ * xo_eval_reach_set_hook:
+ *   Give xo_eval_reach a way to learn what a function's body reads,
+ *   for a backend with functions of its own (e.g. func:function).
+ *   For each call by name, other than key(), id() and document(),
+ *   xrh_body returns the body's reach relative to the call's context
+ *   node, which is added to the reach of the arguments; it returns
+ *   XO_REACH_SELF for a function it doesn't know.  For XO_REACH_OTHER,
+ *   it may set *whyp to say why.  The hook is not copied, so it must
+ *   outlive its use; NULL removes it.
+ */
+typedef xo_eval_reach_t (*xo_eval_reach_body_func_t)(void *opaque,
+						    const char *name,
+						    const char **whyp);
+
+typedef struct xo_eval_reach_hook_s {
+    xo_eval_reach_body_func_t xrh_body; /* Reach of a function's body */
+    void *xrh_opaque;		/* Passed to xrh_body */
+} xo_eval_reach_hook_t;
+
+void
+xo_eval_reach_set_hook (struct xo_xparse_data_s *xdp,
+			const xo_eval_reach_hook_t *hookp);
+
+/*
  * xo_eval_reach_depth:
  *   xo_eval_reach for a context node that lies at least 'depth' levels
  *   below the node the reach is measured from (a loop item, from its
@@ -658,6 +696,46 @@ xo_eval_reach_depth (struct xo_xparse_data_s *xdp, ssize_t root, int value,
 		      int depth, int doc_depth, int *levelp,
 		      xo_eval_reach_names_t *xrnp,
 		      const char **whyp, unsigned *linep, unsigned *colp);
+
+/*
+ * xo_eval_walk:
+ *   Walk the expression rooted at 'root', calling 'fn' for each use a
+ *   backend may need to check or rewrite:
+ *
+ *   - XO_EVAL_WALK_PATH: a path or filter expression whose base is a
+ *     variable or a function call, with steps or predicates after it
+ *     ("$v/a", "($v)[1]", "f($x)/b").  xew_var is the variable's name
+ *     (no "$"), seen through parentheses, or xew_func the function's
+ *     name, as written.  xew_steps says steps follow the base, as
+ *     opposed to only predicates.
+ *   - XO_EVAL_WALK_CALL: a call of a function by name.  xew_func is
+ *     its name, as written, and xew_args its argument count; xew_var
+ *     is the variable's name when the only argument is a bare
+ *     variable, seen through parentheses.
+ *
+ *   xew_node is the node reported (the base, for a path), and
+ *   xew_line and xew_col locate it.  A non-zero return from 'fn' stops
+ *   the walk, and xo_eval_walk returns it; otherwise it returns 0.
+ */
+#define XO_EVAL_WALK_PATH	1	/* A path from a variable or call */
+#define XO_EVAL_WALK_CALL	2	/* A function call */
+
+typedef struct xo_eval_walk_s {
+    int xew_kind;		/* XO_EVAL_WALK_* */
+    const char *xew_var;	/* Variable name, or NULL */
+    const char *xew_func;	/* Function name, or NULL */
+    int xew_args;		/* Argument count (CALL) */
+    int xew_steps;		/* Steps follow the base (PATH) */
+    ssize_t xew_node;		/* Node reported */
+    unsigned xew_line;		/* Line of xew_node */
+    unsigned xew_col;		/* Column of xew_node */
+} xo_eval_walk_t;
+
+typedef int (*xo_eval_walk_func_t)(void *opaque, const xo_eval_walk_t *xewp);
+
+int
+xo_eval_walk (struct xo_xparse_data_s *xdp, ssize_t root,
+	      xo_eval_walk_func_t fn, void *opaque);
 
 char *
 xo_eval_prog_run_simple (xo_handle_t *xop, xo_filter_t *xfp,
