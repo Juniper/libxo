@@ -78,23 +78,97 @@ AC_CHECK_FUNCS([uexterr_gettext])
 dnl
 dnl Locale charset conversion (libxo/xo_locale.c).  mbrtoc32() and
 dnl c32rtomb() give real code points on Linux and FreeBSD; macOS lacks
-dnl <uchar.h>, so it uses iconv(3) (AM_ICONV, from gettext's iconv.m4,
-dnl which also gets the MacPorts/GNU vs system iconv.h right).
+dnl <uchar.h>, so it uses iconv(3).
 dnl
 AC_CHECK_HEADERS([uchar.h])
 AC_CHECK_FUNCS([mbrtoc32 c32rtomb])
 
 dnl
-dnl macOS 14.4 and later: iconv() transliterates characters the target
-dnl charset can't represent (U+0142 becomes "l") and reports success,
-dnl so AM_ICONV's "working iconv" test fails and it turns iconv off.
-dnl For us that's harmless: TEXT output gets a look-alike instead of
-dnl '?'.  The conversions themselves are correct, so accept it.
+dnl Find iconv(3), in libc (glibc, FreeBSD) or in -liconv (macOS).
+dnl We link with <iconv.h> included, since GNU libiconv's header
+dnl renames the functions (iconv_open becomes libiconv_open), so the
+dnl header and library must match.  This is a hand-rolled check,
+dnl rather than gettext's AM_ICONV, which would drag config.rpath
+dnl and five gettext m4 files into the tree.
 dnl
-case "$host_os" in
-    darwin*) : ${am_cv_func_iconv_works=yes} ;;
+HAVE_ICONV=no
+LIBICONV=
+AC_CHECK_HEADERS([iconv.h])
+if test "$ac_cv_header_iconv_h" = "yes"; then
+  AC_CACHE_CHECK([for library containing iconv_open], [xo_cv_lib_iconv],
+    [xo_cv_lib_iconv=no
+     xo_save_LIBS="$LIBS"
+     for xo_lib in "" "-liconv"; do
+       LIBS="$xo_save_LIBS $xo_lib"
+       AC_LINK_IFELSE([AC_LANG_PROGRAM([[#include <stdlib.h>
+#include <iconv.h>]],
+           [[iconv_t cd = iconv_open("UTF-8", "ISO-8859-1");
+             iconv(cd, NULL, NULL, NULL, NULL);
+             iconv_close(cd);]])],
+         [xo_cv_lib_iconv="${xo_lib:-none required}"])
+       test "$xo_cv_lib_iconv" != "no" && break
+     done
+     LIBS="$xo_save_LIBS"])
+
+  if test "$xo_cv_lib_iconv" != "no"; then
+    HAVE_ICONV=yes
+    test "$xo_cv_lib_iconv" != "none required" && LIBICONV="$xo_cv_lib_iconv"
+    AC_DEFINE([HAVE_ICONV], [1], [Define if you have iconv(3)])
+
+    dnl POSIX and macOS say "char **inbuf"; older glibc and Solaris
+    dnl say "const char **inbuf".  Redeclaring it the POSIX way
+    dnl fails to compile on the const ones.
+    AC_CACHE_CHECK([whether iconv takes a const input buffer],
+      [xo_cv_iconv_const],
+      [AC_COMPILE_IFELSE([AC_LANG_PROGRAM([[#include <stdlib.h>
+#include <iconv.h>
+extern size_t iconv (iconv_t cd, char **inbuf, size_t *inbytesleft,
+                     char **outbuf, size_t *outbytesleft);]], [[]])],
+         [xo_cv_iconv_const=no], [xo_cv_iconv_const=yes])])
+    if test "$xo_cv_iconv_const" = "yes"; then
+      AC_DEFINE([ICONV_CONST], [const],
+                [Define as const if iconv's input buffer is const])
+    else
+      AC_DEFINE([ICONV_CONST], [],
+                [Define as const if iconv's input buffer is const])
+    fi
+  fi
+fi
+AC_SUBST(LIBICONV)
+
+dnl
+dnl gettext(3) converts translations into the codeset of the calling
+dnl thread's LC_CTYPE.  libxo wants UTF-8 without touching the
+dnl application's locale (or bind_textdomain_codeset), so it does its
+dnl lookups under a thread-local UTF-8 LC_CTYPE via uselocale(3).
+dnl --with-utf8-locale gives a colon-separated list of locale names to
+dnl try before the built-in ones (C.UTF-8, UTF-8, en_US.UTF-8).
+dnl --without-utf8-locale turns this off, so translations are
+dnl converted to UTF-8 by hand.
+dnl
+AC_CHECK_HEADERS([xlocale.h])
+AC_CHECK_FUNCS([newlocale uselocale duplocale freelocale])
+
+AC_ARG_WITH(utf8-locale,
+    [AS_HELP_STRING([--with-utf8-locale=NAMES],
+        [Colon-separated UTF-8 locale names to try first for gettext lookups])],
+    [XO_UTF8_LOCALES=$withval],
+    [XO_UTF8_LOCALES=])
+
+case "$XO_UTF8_LOCALES" in
+    no)
+        XO_UTF8_LOCALES=disabled
+        AC_DEFINE([XO_NO_UTF8_LOCALE], [1],
+                  [Don't use a thread-local UTF-8 locale for gettext])
+        ;;
+    yes)
+        XO_UTF8_LOCALES=
+        ;;
 esac
-AM_ICONV
+if test "$XO_UTF8_LOCALES" != "disabled"; then
+    AC_DEFINE_UNQUOTED([XO_UTF8_LOCALES], ["$XO_UTF8_LOCALES"],
+        [Colon-separated UTF-8 locale names to try first])
+fi
 
 AC_CHECK_HEADERS([bsd/string.h])
 AC_CHECK_HEADERS([ctype.h])
@@ -759,6 +833,8 @@ AC_MSG_NOTICE([summary of build options:
   printf-like:      ${HAVE_PRINTFLIKE:-no}
   text-only:        ${LIBXO_TEXT_ONLY:-no}
   gettext:          ${HAVE_GETTEXT:-no} (${GETTEXT_PREFIX})
+  iconv:            ${HAVE_ICONV:-no} (${LIBICONV:-libc})
+  utf8 locales:     ${XO_UTF8_LOCALES:-default}
   python:           ${HAVE_PYTHON:-no} (${PYTHON3:-none})
   isthreaded:       ${HAVE_ISTHREADED:-no}
   thread-local:     ${THREAD_LOCAL:-no}
