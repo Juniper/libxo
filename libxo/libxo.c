@@ -109,10 +109,9 @@
  */
 #ifdef LIBXO_WCWIDTH
 #include "xo_wcwidth.h"
-#else /* LIBXO_WCWIDTH */
-#define xo_wcwidth(_x) wcwidth(_x)
 #endif /* LIBXO_WCWIDTH */
 #include "xo_utf8.h"
+#include "xo_locale.h"
 
 #ifdef HAVE_STDIO_EXT_H
 #include <stdio_ext.h>
@@ -409,7 +408,7 @@ struct xo_handle_s {
     int xo_info_count;          /* Number of info entries */
     va_list xo_vap;             /* Variable arguments (stdargs) */
     char *xo_leading_xpath;     /* A leading XPath expression */
-    mbstate_t xo_mbstate;       /* Multi-byte character conversion state */
+    xo_locale_conv_t xo_lconv;  /* Locale charset conversion state */
     ssize_t xo_anchor_offset;   /* Start of anchored text */
     ssize_t xo_anchor_columns;  /* Number of columns since the start anchor */
     ssize_t xo_anchor_min_width; /* Desired width of anchored text */
@@ -427,6 +426,10 @@ struct xo_handle_s {
     char *xo_version;           /* Version string */
     int xo_errno;               /* Saved errno for "%m" */
     char *xo_gt_domain;         /* Gettext domain, suitable for dgettext(3) */
+    xo_buffer_t xo_gt_buf;      /* Gettext result, converted from the
+                                   locale's codeset to UTF-8 when we
+                                   can't look it up as UTF-8; see
+                                   xo_gettext_to_utf8() */
     xo_encoder_func_t xo_encoder; /* Encoding function */
     void *xo_private;           /* Private data for external encoders */
 #ifdef LIBXO_NEED_MAP
@@ -686,6 +689,7 @@ xo_no_setlocale (void)
 
     xlip->xli_flags |= XLIF_SETLOCALE_DONE | XLIF_LOCALE_NONE;
     xlip->xli_flags &= ~XLIF_LOADED;
+    xo_locale_conv_changed();   /* Handles must rebuild their state */
 
     xlip->xli_codeset_is_utf8 = FALSE;
     xlip->xli_decimal_point[0] = '\0';
@@ -1012,6 +1016,7 @@ xo_locale_load (int caller_set)
     }
 
     xlip->xli_flags |= XLIF_LOADED;
+    xo_locale_conv_changed();   /* Handles must rebuild their state */
 
     xlip->xli_codeset_is_utf8 = FALSE;
 #ifdef CODESET
@@ -1916,6 +1921,31 @@ xo_buf_utf8_len (xo_handle_t *xop, const char *buf, ssize_t bufsiz)
 }
 
 /*
+ * Return the number of columns a code point occupies, as best we can
+ * determine it.  Control characters take none.  With our own width
+ * table (LIBXO_WCWIDTH), this is pure Unicode; otherwise we ask the
+ * system's wcwidth(), which xo_locale_wcwidth() feeds the platform's
+ * kind of wchar_t.
+ */
+static ssize_t
+xo_codepoint_width (xo_handle_t *xop, xo_codepoint_t wc)
+{
+    ssize_t width;
+
+#ifdef LIBXO_WCWIDTH
+    (void) xop;
+    width = xo_wcwidth(wc);
+#else /* LIBXO_WCWIDTH */
+    width = xo_locale_wcwidth(&xop->xo_lconv, wc);
+#endif /* LIBXO_WCWIDTH */
+
+    if (width < 0)
+        width = xo_codepoint_iscntrl(wc) ? 0 : 1;
+
+    return width;
+}
+
+/*
  * Append a single UTF-8 character to a buffer, converting it to locale
  * encoding.  Returns the number of columns consumed by that character,
  * as best we can determine it.
@@ -1949,31 +1979,39 @@ xo_buf_append_locale_from_utf8 (xo_handle_t *xop, xo_buffer_t *xbp,
         if (xo_check_for_room(xop, xbp, MB_LEN_MAX + 1))
             return 0;
 
-        bzero(&xop->xo_mbstate, sizeof(xop->xo_mbstate));
-        len = wcrtomb(xbp->xb_curp, wc, &xop->xo_mbstate);
-
+        len = xo_locale_encode(&xop->xo_lconv, xbp->xb_curp,
+                               MB_LEN_MAX, wc);
         if (len <= 0) {
-            xo_failure(xop, "could not convert wide char: %lx",
+            /* The locale can't represent it; show something */
+            xo_failure(xop, "could not convert character: U+%04lX",
                        (unsigned long) wc);
-            return 0;
+            *xbp->xb_curp++ = '?';
+            return 1;
         }
         xbp->xb_curp += len;
     }
 
-    return xo_wcwidth(wc);
+    return xo_codepoint_width(xop, wc);
 }
 
+static int
+xo_needed_encoding (xo_handle_t *xop);
+static ssize_t
+xo_count_utf8_cols (xo_handle_t *xop, const char *str, ssize_t len);
+
 /*
- * Append a UTF-8 string to a buffer, converting it into locale encoding
+ * Append a UTF-8 string to a buffer, converting it into locale
+ * encoding, unless the handle wants UTF-8 (XOF_UTF8).
  */
 static void
 xo_buf_append_locale (xo_handle_t *xop, xo_buffer_t *xbp,
                       const char *cp, ssize_t len)
 {
     const char *sp = cp, *ep = cp + len;
-    ssize_t save_off = xbp->xb_bufp - xbp->xb_curp;
+    ssize_t save_off = xbp->xb_curp - xbp->xb_bufp;
     ssize_t slen;
     int cols = 0;
+    int to_locale = (xo_needed_encoding(xop) == XF_ENC_LOCALE);
 
     for ( ; cp < ep; cp++) {
         if (!xo_is_utf8_byte(*cp)) {
@@ -1999,7 +2037,12 @@ xo_buf_append_locale (xo_handle_t *xop, xo_buffer_t *xbp,
             return;
         }
 
-        cols += xo_buf_append_locale_from_utf8(xop, xbp, cp, slen);
+        if (to_locale) {
+            cols += xo_buf_append_locale_from_utf8(xop, xbp, cp, slen);
+        } else {
+            xo_buf_append(xbp, cp, slen);
+            cols += xo_count_utf8_cols(xop, cp, slen);
+        }
 
         /* Next time through, we'll start at the next character */
         cp += slen - 1;
@@ -2773,6 +2816,7 @@ xo_destroy (xo_handle_t *xop_arg)
     xo_buf_cleanup(&xop->xo_fmt);
     xo_buf_cleanup(&xop->xo_predicate);
     xo_buf_cleanup(&xop->xo_number);
+    xo_buf_cleanup(&xop->xo_gt_buf);
     xo_buf_cleanup(&xop->xo_attrs);
     xo_buf_cleanup(&xop->xo_color_buf);
 #ifdef LIBXO_NEED_MAP
@@ -2786,6 +2830,8 @@ xo_destroy (xo_handle_t *xop_arg)
         xo_free(xop->xo_leading_xpath);
     if (xop->xo_gt_domain)
         xo_free(xop->xo_gt_domain);
+
+    xo_locale_conv_close(&xop->xo_lconv);
 
     if (xop_arg == NULL) {
         bzero(&xo_default_handle, sizeof(xo_default_handle));
@@ -3769,7 +3815,20 @@ xo_format_string_direct (xo_handle_t *xop, xo_buffer_t *xbp,
 
         switch (have_enc) {
         case XF_ENC_WIDE:               /* Wide character */
-            wc = *wcp++;
+            /*
+             * A wchar_t must hold a Unicode value; surrogates and
+             * values past U+10FFFF (or negative ones, where wchar_t
+             * is signed) aren't characters.
+             */
+            if ((unsigned long) *wcp > 0x10ffff
+                    || (*wcp >= 0xd800 && *wcp <= 0xdfff)) {
+                xo_failure(xop, "invalid wide character: %#lx",
+                           (unsigned long) *wcp);
+                wc = 0xfffd;            /* U+FFFD REPLACEMENT CHARACTER */
+            } else {
+                wc = *wcp;
+            }
+            wcp += 1;
             ilen = 1;
             break;
 
@@ -3801,18 +3860,22 @@ xo_format_string_direct (xo_handle_t *xop, xo_buffer_t *xbp,
             cp += ilen;
             break;
 
-        case XF_ENC_LOCALE:;            /* Native locale */
-            wchar_t twc;
+        case XF_ENC_LOCALE:             /* Native locale */
             ilen = (len > 0) ? len : MB_LEN_MAX;
-            ilen = mbrtowc(&twc, cp, ilen, &xop->xo_mbstate);
-            wc = (xo_codepoint_t) twc;
+            ilen = xo_locale_decode(&xop->xo_lconv, cp, ilen, &wc);
+            if (ilen == XO_LCONV_DEC_SHORT) {
+                /* Ends mid-character; nothing more we can use */
+                len = 0;
+                continue;
+            }
+
             if (ilen < 0) {             /* Invalid data; skip */
                 xo_failure(xop, "invalid mbs char: %02hhx", *cp);
-                wc = L'?';
+                wc = '?';
                 ilen = 1;
             }
 
-            if (ilen == 0) {            /* Hit a wide NUL character */
+            if (ilen == 0) {            /* Hit a NUL character */
                 len = 0;
                 continue;
             }
@@ -3832,9 +3895,7 @@ xo_format_string_direct (xo_handle_t *xop, xo_buffer_t *xbp,
          * Find the width-in-columns of this character, which must be done
          * in wide characters, since we lack a mbswidth() function.
          */
-        width = xo_wcwidth(wc);
-        if (width < 0)
-            width = iswcntrl(wc) ? 0 : 1;
+        width = xo_codepoint_width(xop, wc);
 
         if (xo_style(xop) == XO_STYLE_TEXT || xo_style(xop) == XO_STYLE_HTML) {
             if (max > 0 && cols + width > max)
@@ -3914,9 +3975,10 @@ xo_format_string_direct (xo_handle_t *xop, xo_buffer_t *xbp,
             if (xo_check_for_room(xop, xbp, MB_LEN_MAX + 1))
                 return -1;
 
-            olen = wcrtomb(xbp->xb_curp, wc, &xop->xo_mbstate);
+            olen = xo_locale_encode(&xop->xo_lconv, xbp->xb_curp,
+                                    MB_LEN_MAX, wc);
             if (olen <= 0) {
-                xo_failure(xop, "could not convert wide char: %lx",
+                xo_failure(xop, "could not convert character: U+%04lX",
                            (unsigned long) wc);
                 width = 1;
                 *xbp->xb_curp++ = '?';
@@ -3954,6 +4016,7 @@ xo_format_string (xo_handle_t *xop, xo_fspec_t *xfp, xo_buffer_t *xbp,
 
     const char *cp = NULL;
     wchar_t *wcp = NULL;
+    wchar_t wcbuf[2];           /* For "%lc" */
     ssize_t len;
     ssize_t cols = 0, rc = 0;
     ssize_t off = xbp->xb_curp - xbp->xb_bufp, off2;
@@ -3970,6 +4033,16 @@ xo_format_string (xo_handle_t *xop, xo_fspec_t *xfp, xo_buffer_t *xbp,
             len = cp ? strlen(cp) : 0;
         goto normal_string;
 
+    } else if (enc == XF_ENC_WIDE
+               && (xfp->xf_fc == 'c' || xfp->xf_fc == 'C')) {
+        /* A single wide character ("%lc"); make it a string */
+        wcbuf[0] = (wchar_t) va_arg(xop->xo_vap, wint_t);
+        wcbuf[1] = L'\0';
+        if (flags & XFF_SKIP)
+            return 0;
+
+        wcp = wcbuf;
+
     } else if (enc == XF_ENC_WIDE) {
         wcp = va_arg(xop->xo_vap, wchar_t *);
         if (flags & XFF_SKIP)
@@ -3982,6 +4055,7 @@ xo_format_string (xo_handle_t *xop, xo_fspec_t *xfp, xo_buffer_t *xbp,
         if (wcp == NULL) {
             cp = null;
             len = (xfp->xf_extflags & XXF_NULL_AS_EMPTY) ? 0 : strlen(cp);
+            enc = XF_ENC_UTF8;  /* "(null)" is a char string */
         }
 
     } else {
@@ -4117,7 +4191,7 @@ xo_buf_find_last_number (xo_buffer_t *xbp, ssize_t start_offset)
 }
 
 static ssize_t
-xo_count_utf8_cols (const char *str, ssize_t len)
+xo_count_utf8_cols (xo_handle_t *xop, const char *str, ssize_t len)
 {
     ssize_t tlen;
     xo_codepoint_t wc;
@@ -4133,18 +4207,8 @@ xo_count_utf8_cols (const char *str, ssize_t len)
         if (xo_utf8_iserror(wc))
             return cols;
 
-        /* We only print printable characters */
-        if (iswprint((wint_t) wc)) {
-            /*
-             * Find the width-in-columns of this character, which must be done
-             * in wide characters, since we lack a mbswidth() function.
-             */
-            ssize_t width = xo_wcwidth(wc);
-            if (width < 0)
-                width = iswcntrl(wc) ? 0 : 1;
-
-            cols += width;
-        }
+        /* Control characters take no columns */
+        cols += xo_codepoint_width(xop, wc);
 
         str += tlen;
     }
@@ -4153,18 +4217,100 @@ xo_count_utf8_cols (const char *str, ssize_t len)
 }
 
 #ifdef HAVE_GETTEXT
+/*
+ * gettext(3) returns its translation in the codeset of the calling
+ * thread's LC_CTYPE, unless the application has bound the domain to
+ * another codeset with bind_textdomain_codeset(3).  libxo treats
+ * format strings as UTF-8, so xo_dgettext and xo_dngettext do their
+ * lookups under a thread-local UTF-8 LC_CTYPE (xo_locale_utf8_push).
+ * When that's not possible (no UTF-8 locale, no uselocale(3), or the
+ * thread has its own locale), we come here: we decode the translation
+ * into code points and re-encode it as UTF-8 in xo_gt_buf.  We don't
+ * bind the codeset ourselves, since that would change what the
+ * application's own gettext calls return.
+ *
+ * The result is only good until the next lookup; callers use it (or
+ * copy it) before calling us again.  Returns "res" if nothing needed
+ * to be done, or if we couldn't do it.
+ */
+static const char *
+xo_gettext_to_utf8 (xo_handle_t *xop, const char *res)
+{
+    if (res == NULL || *res == '\0')
+        return res;
+
+    if (xo_locale_conv_mode(&xop->xo_lconv) == XO_LCONV_UTF8)
+        return res;
+
+    /* A NULL codeset is a query, not a change */
+    const char *domainname = xop->xo_gt_domain;
+    if (domainname == NULL)
+        domainname = textdomain(NULL);
+    if (domainname
+            && xo_locale_codeset_is_utf8(bind_textdomain_codeset(domainname,
+                                                                 NULL)))
+        return res;
+
+    xo_buffer_t *xbp = &xop->xo_gt_buf;
+    const char *cp = res, *ep = res + strlen(res);
+    char ubuf[8];		/* One UTF-8 character */
+    xo_codepoint_t wc;
+    ssize_t ilen, ulen;
+    int bad = FALSE;
+
+    xo_buf_reset(xbp);
+
+    while (cp < ep) {
+        ilen = xo_locale_decode(&xop->xo_lconv, cp, ep - cp, &wc);
+        if (ilen == XO_LCONV_DEC_NUL)
+            break;
+
+        if (ilen < 0) {
+            bad = TRUE;
+            wc = 0xfffd;	/* U+FFFD REPLACEMENT CHARACTER */
+            ilen = (ilen == XO_LCONV_DEC_SHORT) ? ep - cp : 1;
+        }
+
+        ulen = xo_utf8_to_len(wc);
+        if (ulen <= 0 || ulen > (ssize_t) sizeof(ubuf))
+            return res;
+
+        xo_utf8_to_bytes(ubuf, ulen, wc);
+        if (xo_buf_append_val(xbp, ubuf, ulen) == NULL)
+            return res;
+
+        cp += ilen;
+    }
+
+    if (xo_buf_append_val(xbp, "", 1) == NULL)
+        return res;
+
+    if (bad)
+        xo_failure(xop, "could not convert translated string to UTF-8: "
+                   "'%s'", xo_printable(res));
+
+    return xbp->xb_bufp;
+}
+
 static inline const char *
 xo_dgettext (xo_handle_t *xop, const char *str)
 {
     const char *domainname = xop->xo_gt_domain;
     const char *res;
+    xo_locale_save_t save;
+    int is_utf8;
 
+    is_utf8 = xo_locale_utf8_push(&save);
     res = dgettext(domainname, str);
+    xo_locale_utf8_pop(&save);
 
     if (XOF_ISSET(xop, XOF_LOG_GETTEXT))
         fprintf(stderr, "xo: gettext: %s%s%smsgid \"%s\" returns \"%s\"\n",
                 domainname ? "domain \"" : "", xo_printable(domainname),
                 domainname ? "\", " : "", xo_printable(str), xo_printable(res));
+
+    if (res != str && !is_utf8)
+        res = xo_gettext_to_utf8(xop, res);
 
     return res;
 }
@@ -4175,8 +4321,12 @@ xo_dngettext (xo_handle_t *xop, const char *sing, const char *plural,
 {
     const char *domainname = xop->xo_gt_domain;
     const char *res;
+    xo_locale_save_t save;
+    int is_utf8;
 
+    is_utf8 = xo_locale_utf8_push(&save);
     res = dngettext(domainname, sing, plural, n);
+    xo_locale_utf8_pop(&save);
     if (XOF_ISSET(xop, XOF_LOG_GETTEXT))
         fprintf(stderr, "xo: gettext: %s%s%s"
                 "msgid \"%s\", msgid_plural \"%s\" (%lu) returns \"%s\"\n",
@@ -4184,6 +4334,9 @@ xo_dngettext (xo_handle_t *xop, const char *sing, const char *plural,
                 xo_printable(domainname), domainname ? "\", " : "",
                 xo_printable(sing),
                 xo_printable(plural), n, xo_printable(res));
+
+    if (res != sing && res != plural && !is_utf8)
+        res = xo_gettext_to_utf8(xop, res);
 
     return res;
 }
@@ -4205,7 +4358,8 @@ xo_dngettext (xo_handle_t *xop UNUSED, const char *singular,
 /*
  * This is really _re_formatting, since the normal format code has
  * generated a beautiful string into xo_data, starting at
- * start_offset.  We need to see if it's plural, which means
+ * start_offset.  Our callers render that string as UTF-8, whatever
+ * the handle needs, since that's what the lookup wants.  We need to see if it's plural, which means
  * comma-separated options, or singular.  Then we make the appropriate
  * call to d[n]gettext() to get the locale-based version.  Note that
  * both input and output of gettext() this should be UTF-8.
@@ -4268,7 +4422,7 @@ xo_format_gettext (xo_handle_t *xop, xo_xff_flags_t flags,
              * but we need to count the columns used.
              */
             if (need_enc == XF_ENC_UTF8)
-                return xo_count_utf8_cols(cp, xbp->xb_curp - cp);
+                return xo_count_utf8_cols(xop, cp, xbp->xb_curp - cp);
         }
 
     } else {
@@ -4308,9 +4462,12 @@ xo_data_append_content (xo_handle_t *xop, const char *str, ssize_t len,
     if (!(flags & XFF_NO_UNESCAPE))
         sub_flags |= XFF_UNESCAPE;
 
+    /* The gettext interface is UTF-8; xo_format_gettext converts */
+    int data_enc = (flags & XFF_GT_FLAGS) ? XF_ENC_UTF8 : need_enc;
+
     cols = xo_format_string_direct(xop, &xop->xo_data, sub_flags,
                                    NULL, str, len, -1,
-                                   need_enc, XF_ENC_UTF8);
+                                   data_enc, XF_ENC_UTF8);
     if (flags & XFF_GT_FLAGS)
         cols = xo_format_gettext(xop, flags, start_offset, cols, need_enc);
 
@@ -4671,16 +4828,29 @@ xo_emit_field_value (xo_handle_t *xop, xo_buffer_t *xbp,
      * functions won't handle field widths for wide characters
      * correctly.  So we have to handle this ourselves.
      */
+    /*
+     * A wide character ("%lc" or "%C") is a code point, like the
+     * contents of "%ls", so handle it the same way.  Handing it to
+     * printf would convert it with wcrtomb(), which gives locale
+     * bytes (not UTF-8), and on BSD/macOS treats it as a rune.
+     * "%*lc" is left to printf, since we'd need to consume the width.
+     */
+    int wide_char = ((xfp->xf_fc == 'c' && xfp->xf_lflag)
+		     || xfp->xf_fc == 'C') && !xfp->xf_stars;
+
     if (xop->xo_formatter == NULL
 	    && (xfp->xf_fc == 's' || xfp->xf_fc == 'S'
-		|| xfp->xf_fc == 'm')) {
+		|| xfp->xf_fc == 'm' || wide_char)) {
 
 	/* Resolved locally; xfp may be a shared (const) cache entry */
 	int enc = (xfp->xf_fc == 'm') ? XF_ENC_UTF8
-	    : (xfp->xf_lflag || (xfp->xf_fc == 'S')) ? XF_ENC_WIDE
+	    : (xfp->xf_lflag || (xfp->xf_fc == 'S')
+	       || xfp->xf_fc == 'C') ? XF_ENC_WIDE
 	    : xfp->xf_hflag ? XF_ENC_LOCALE : XF_ENC_UTF8;
 
 	rc = xo_format_string(xop, xfp, xbp, flags, enc);
+	if (wide_char)		/* We popped the wint_t; don't pop it again */
+	    *consumedp = 1;
 
 	if ((flags & XFF_TRIM_WS) && xo_style_is_encoding(xop))
 	    rc = xo_trim_ws(xbp, rc);
@@ -4952,9 +5122,17 @@ xo_do_format_field (xo_handle_t *xop, const xo_field_info_t *xfip,
     xo_fspec_t *fspecs = xfip ? xfip->xfi_fspecs : NULL;
     unsigned num_fspecs = xfip ? xfip->xfi_num_fspecs : 0;
 
-    /* The gettext interface is UTF-8, so we'll need that for now */
-    if (flags & XFF_GT_FIELD)
+    /*
+     * The gettext interface is UTF-8, so we'll need that for now.
+     * The formatting code asks xo_needed_encoding(), so we set
+     * XOF_UTF8 while we render, and xo_format_gettext() converts to
+     * real_need_enc when we're done.
+     */
+    int gt_utf8 = FALSE;
+    if ((flags & XFF_GT_FLAGS) && need_enc != XF_ENC_UTF8) {
         need_enc = XF_ENC_UTF8;
+        gt_utf8 = TRUE;
+    }
 
     if (xbp == NULL)
         xbp = &xop->xo_data;
@@ -5021,11 +5199,14 @@ xo_do_format_field (xo_handle_t *xop, const xo_field_info_t *xfip,
     xo_fspec_t *xfp = fspecs;
     unsigned i;
 
+    if (gt_utf8)
+        XOF_SET(xop, XOF_UTF8);
+
     for (i = 0; i < num_fspecs; i++, xfp++) {
         if (xfp->xf_fc == XO_ROLE_TEXT) {
             if (xo_flush_literal(xop, xbp, flags, make_output, need_enc,
                     fmt + xfp->xf_start, xfp->xf_len) < 0)
-                return -1;
+                goto fail;
             continue;
         }
 
@@ -5131,10 +5312,13 @@ xo_do_format_field (xo_handle_t *xop, const xo_field_info_t *xfip,
         int consumed = 0;
         if (xo_emit_field_value(xop, xbp, field_flags, cur, sp, cp, style,
                 &consumed) < 0)
-            return -1;
+            goto fail;
 
         xo_advance_vap(xop, field_flags, consumed, cur);
     }
+
+    if (gt_utf8)
+        XOF_CLEAR(xop, XOF_UTF8);
 
     XOIF_CLEAR(xop, XOIF_NUMBER_OK | XOIF_DECIMAL_OK);
 
@@ -5157,6 +5341,11 @@ xo_do_format_field (xo_handle_t *xop, const xo_field_info_t *xfip,
     }
 
     return 0;
+
+ fail:
+    if (gt_utf8)
+        XOF_CLEAR(xop, XOF_UTF8);
+    return -1;
 }
 
 /*
@@ -5563,6 +5752,32 @@ xo_format_first_cap (xo_handle_t *xop, xo_buffer_t *xbp,
 
     if (!xo_is_utf8_byte(ch)) {		/* Simple ASCII */
 	*cp = toupper(ch);
+	return;
+    }
+
+    /*
+     * TEXT output in a non-UTF-8 locale holds locale bytes, not
+     * UTF-8, so decode the first character to a code point, raise
+     * it, and encode it back.  We only rewrite it in place if the
+     * new character takes the same number of bytes.
+     */
+    if (xo_needed_encoding(xop) == XF_ENC_LOCALE
+	    && xo_locale_conv_mode(&xop->xo_lconv) != XO_LCONV_UTF8) {
+	xo_codepoint_t lwc;
+	ssize_t llen = xo_locale_decode(&xop->xo_lconv, cp,
+					cur_off - save_off, &lwc);
+	if (llen <= 0)
+	    return;
+
+	xo_codepoint_t new_lwc = xo_utf8_wtoupper(lwc);
+	if (new_lwc == lwc)
+	    return;
+
+	char tmp[MB_LEN_MAX];
+	ssize_t new_llen = xo_locale_encode(&xop->xo_lconv, tmp,
+					    sizeof(tmp), new_lwc);
+	if (new_llen == llen)
+	    memcpy(cp, tmp, llen);
 	return;
     }
 
@@ -13178,6 +13393,8 @@ xo_emit_warn_hcv (xo_handle_t *xop, int as_warning, int code,
 
 	bzero(&temp, sizeof(temp));
 	temp.xo_style = XO_STYLE_TEXT;
+	/* The message is a value in XML/JSON, so it must be UTF-8 */
+	temp.xo_flags |= XOF_UTF8;
 	xo_buf_init(&temp.xo_data);
 	xo_depth_check(&temp, XO_DEPTH);
 
@@ -13191,6 +13408,8 @@ xo_emit_warn_hcv (xo_handle_t *xop, int as_warning, int code,
 
 	xo_free(temp.xo_stack);
 	xo_buf_cleanup(src);
+	xo_buf_cleanup(&temp.xo_gt_buf);
+	xo_locale_conv_close(&temp.xo_lconv);
     }
 
     (void) xo_emit_hv(xop, fmt, vap);
