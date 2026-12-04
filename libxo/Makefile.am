@@ -29,7 +29,8 @@ AM_CFLAGS += \
 lib_LTLIBRARIES = libxo.la
 
 LIBS = \
-    ${GETTEXT_LIBS}
+    ${GETTEXT_LIBS} \
+    ${LIBICONV}
 
 libxoinc_HEADERS = \
      xo.h \
@@ -43,6 +44,7 @@ noinst_HEADERS = \
      xo_explicit.h \
      xo_format.h \
      xo_humanize.h \
+     xo_locale.h \
      xo_private.h \
      xo_wcwidth.h
 
@@ -50,6 +52,7 @@ libxo_la_SOURCES = \
     libxo.c \
     xo_encoder.c \
     xo_format.c \
+    xo_locale.c \
     xo_syslog.c \
     xo_utf8_tolower.c \
     xo_utf8_toupper.c \
