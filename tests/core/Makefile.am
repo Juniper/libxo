@@ -360,3 +360,13 @@ CLEANDIRS = out
 
 clean-local:
 	rm -rf ${CLEANDIRS}
+
+# This is just a reminder of how to test locale->utf8->locale translations
+# "GB18030" is a Chinese national character set, which, while not
+# UTF-8, can represent every Unicode character.  And iconv can convert it
+# back to utf8 so we can see it (on my utf8 terminal).
+
+TEST_UTF8 = test_05.test
+
+test-utf8:
+	LANG=zh_CN.GB18030 ${TEST_UTF8} | iconv -f GB18030 -t UTF-8
