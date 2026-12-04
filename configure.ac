@@ -75,6 +75,27 @@ AC_CHECK_FUNCS([strspn])
 AC_CHECK_FUNCS([sysctlbyname])
 AC_CHECK_FUNCS([uexterr_gettext])
 
+dnl
+dnl Locale charset conversion (libxo/xo_locale.c).  mbrtoc32() and
+dnl c32rtomb() give real code points on Linux and FreeBSD; macOS lacks
+dnl <uchar.h>, so it uses iconv(3) (AM_ICONV, from gettext's iconv.m4,
+dnl which also gets the MacPorts/GNU vs system iconv.h right).
+dnl
+AC_CHECK_HEADERS([uchar.h])
+AC_CHECK_FUNCS([mbrtoc32 c32rtomb])
+
+dnl
+dnl macOS 14.4 and later: iconv() transliterates characters the target
+dnl charset can't represent (U+0142 becomes "l") and reports success,
+dnl so AM_ICONV's "working iconv" test fails and it turns iconv off.
+dnl For us that's harmless: TEXT output gets a look-alike instead of
+dnl '?'.  The conversions themselves are correct, so accept it.
+dnl
+case "$host_os" in
+    darwin*) : ${am_cv_func_iconv_works=yes} ;;
+esac
+AM_ICONV
+
 AC_CHECK_HEADERS([bsd/string.h])
 AC_CHECK_HEADERS([ctype.h])
 AC_CHECK_HEADERS([dlfcn.h])
