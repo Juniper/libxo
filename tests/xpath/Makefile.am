@@ -104,6 +104,8 @@ TEST_FILES= \
     xpath_01_26.1.fullpath_slax_pretty.err \
     xpath_01_27.1.fullpath_slax_pretty.out \
     xpath_01_27.1.fullpath_slax_pretty.err \
+    xpath_01_28.1.fullpath_slax_pretty.out \
+    xpath_01_28.1.fullpath_slax_pretty.err \
     xpath_01_01.1.fullpath.out \
     xpath_01_01.1.fullpath.err \
     xpath_01_02.1.fullpath.out \
@@ -158,6 +160,8 @@ TEST_FILES= \
     xpath_01_26.1.fullpath.err \
     xpath_01_27.1.fullpath.out \
     xpath_01_27.1.fullpath.err \
+    xpath_01_28.1.fullpath.out \
+    xpath_01_28.1.fullpath.err \
     xpath_01_01.1.XP.out \
     xpath_01_01.1.XP.err \
     xpath_01_02.1.XP.out \
@@ -212,6 +216,8 @@ TEST_FILES= \
     xpath_01_26.1.XP.err \
     xpath_01_27.1.XP.out \
     xpath_01_27.1.XP.err \
+    xpath_01_28.1.XP.out \
+    xpath_01_28.1.XP.err \
     xpath_01_01.1.JP.out \
     xpath_01_01.1.JP.err \
     xpath_01_02.1.JP.out \
@@ -265,11 +271,14 @@ TEST_FILES= \
     xpath_01_26.1.JP.out \
     xpath_01_26.1.JP.err \
     xpath_01_27.1.JP.out \
-    xpath_01_27.1.JP.err
+    xpath_01_27.1.JP.err \
+    xpath_01_28.1.JP.out \
+    xpath_01_28.1.JP.err
 
 EXTRA_DIST = \
     ${TEST_CASES} \
     xpath_01_23.inc \
+    xpath_01_28.inc \
     ${addprefix saved/, ${TEST_FILES}}
 
 # Filter for diff output; "make test S2O=cat" keeps the diff headers
@@ -343,8 +352,10 @@ EXTRA_DIST += xpath_02.c
 
 WALK_BACKENDS = tree stream
 
-# Inputs to leave out of test-walk, e.g. "WALK_SKIP = xpath_01_23"
-WALK_SKIP =
+# Inputs to leave out of test-walk, e.g. "WALK_SKIP = xpath_01_23".
+# xpath_01_28 has refused filters: xpath_01 emits nothing for them,
+# while xpath_02, left with no filter, passes everything.
+WALK_SKIP = xpath_01_28
 
 TEST_NUM = *
 

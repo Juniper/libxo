@@ -1,0 +1,53 @@
+#
+# text() and ".." in match patterns.  "f" allows features that are
+# unsupported by default.  A predicate that reads the node's subtree
+# (text(), ".", a child path) is decided at close; one that reaches
+# outside the subtree and ancestors is refused, as are ".." and
+# text() as pattern steps.
+#
+
+# Test 1: text() of a leaf (expect: the two "beta" names)
+f text
+?name[text() = 'beta']
+i xpath_01_28.inc
+
+# Test 2: "." of a leaf (expect: the two "beta" names)
+r
+?name[. = 'beta']
+i xpath_01_28.inc
+
+# Test 3: text() of a child (expect: the two "beta" items)
+r
+f text predicate-paths
+?item[name/text() = 'beta']
+i xpath_01_28.inc
+
+# Test 4: ancestor attribute; libxo's frames don't keep ancestors,
+# so it's refused here (expect: refused)
+r
+f dotdot
+?item[../@a = 1]
+i xpath_01_28.inc
+
+# Test 5: ".." as a pattern step (expect: refused)
+r
+f dotdot
+?one/../two
+i xpath_01_28.inc
+
+# Test 6: text() as a pattern step (expect: refused)
+r
+f text
+?item/text()
+i xpath_01_28.inc
+
+# Test 7: a step down from an ancestor (expect: refused)
+r
+f dotdot predicate-paths
+?item[../one]
+i xpath_01_28.inc
+
+# Test 8: text() with the default features (expect: refused)
+r
+?item[text()]
+i xpath_01_28.inc

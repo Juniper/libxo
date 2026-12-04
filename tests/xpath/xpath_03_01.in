@@ -31,6 +31,18 @@ inventory//size
 //tag/parent::item/name
 //size/self::size
 //sub/name/ancestor::item/@id
+# Sibling axes
+inventory/item[1]/following-sibling::item
+inventory/item[1]/following-sibling::*[1]/name
+inventory/item[3]/preceding-sibling::item
+inventory/item[3]/preceding-sibling::item[1]/@id
+inventory/item[3]/preceding-sibling::*[last()]/@id
+//tag[1]/following-sibling::tag
+//tag[2]/preceding-sibling::node()
+inventory/group/preceding-sibling::item[size = 20]/@id
+count(inventory/item[2]/following-sibling::*)
+inventory/item/@id/following-sibling::*
+inventory/following-sibling::*
 # Positional predicates
 inventory/item[2]
 inventory/item[last()]

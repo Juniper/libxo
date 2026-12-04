@@ -70,6 +70,7 @@ static int this_case = 1;
 #define IT_FIELD	3
 #define IT_CHILD	4
 #define IT_FILTER	5	/* it_name is the xpath; added when reached */
+#define IT_ALLOW	6	/* it_name lists features to allow */
 
 typedef struct node_s node_t;
 
@@ -301,7 +302,7 @@ node_add_item (node_t *np, int kind, const char *name, const char *value)
     item_t *ip = &np->n_items[np->n_items_count++];
     ip->it_kind = kind;
 
-    if (kind == IT_FILTER) {
+    if (kind == IT_FILTER || kind == IT_ALLOW) {
 	ip->it_name = strdup(name);
     } else if (kind == IT_KEY || kind == IT_ATTR) {
 	ip->it_name = strdup(name);
@@ -761,6 +762,47 @@ walk_line (walker_t *wp, node_t *leaf)
     }
 }
 
+/* Names for the "f" command, which allows features */
+static struct {
+    const char *name;
+    int feature;
+} feature_names[] = {
+    { "dotdot", XO_XPF_DOTDOT },
+    { "text", XO_XPF_TEXT },
+    { "predicate-paths", XO_XPF_PREDICATE_PATHS },
+    { "nested-predicates", XO_XPF_NESTED_PREDICATES },
+    { "axis-name", XO_XPF_AXIS_NAME },
+    { "sibling-axes", XO_XPF_SIBLING_AXES },
+    { NULL, 0 }
+};
+
+/* Allow the features named in 'names' (space-separated) */
+static void
+walk_allow (walker_t *wp, const char *names)
+{
+    char *copy = strdup(names);
+    if (copy == NULL)
+	xo_errx(1, "out of memory");
+
+    for (char *name = strtok(copy, " "); name; name = strtok(NULL, " ")) {
+	int i;
+	for (i = 0; feature_names[i].name; i++)
+	    if (strcmp(feature_names[i].name, name) == 0)
+		break;
+
+	if (feature_names[i].name == NULL) {
+	    fprintf(stderr, "xpath_02: unknown feature: '%s'\n", name);
+	    continue;
+	}
+
+	int features[] = { feature_names[i].feature, 0 };
+	if (xo_filter_allow_features(wp->w_xfp, features) < 0)
+	    fprintf(stderr, "xpath_02: allow failed: '%s'\n", name);
+    }
+
+    free(copy);
+}
+
 static void
 walk_add (walker_t *wp, const char *xpath)
 {
@@ -804,6 +846,10 @@ walk_node (walker_t *wp, node_t *np)
 
 	case IT_FILTER:
 	    walk_add(wp, ip->it_name);
+	    break;
+
+	case IT_ALLOW:
+	    walk_allow(wp, ip->it_name);
 	    break;
 
 	case IT_ATTR:
@@ -966,6 +1012,13 @@ do_work (segment_t *sp, const char *filename, FILE *in)
 
 	    /* Kept in place: libxo adds it at this point in the stream */
 	    node_add_item(sp->s_cur, IT_FILTER, trim(cp + 1), NULL);
+	    break;
+
+	case 'f':		/* Allow features */
+	    if (opt_filter)
+		break;
+
+	    node_add_item(sp->s_cur, IT_ALLOW, trim(cp + 1), NULL);
 	    break;
 
 	case '+':

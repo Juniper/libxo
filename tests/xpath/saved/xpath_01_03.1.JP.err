@@ -166,7 +166,6 @@ adding filter: 'foo//goo'
 xpath_01: filter expression feature is unsupported: descendant child (e.g. 'one//two')
 xpath_01: could not add the requested filter
 added filter: -1
-xpath_01: test: filter expression feature is unsupported: descendant child (e.g. 'one//two')
 --- 0: 14
     000014: type 74 (C_PATH), str 0 [], contents 1, next 0, prev 0
         000001: type 70 (C_ELEMENT), str 1 [one], contents 2, next 0, prev 0
@@ -208,16 +207,10 @@ xpath_01: test: filter expression feature is unsupported: descendant child (e.g.
 --- 4: 51
     000051: type 73 (C_NOT), str 106 [!], contents 52, next 0, prev 0
         000052: type 70 (C_ELEMENT), str 108 [six], contents 0, next 0, prev 0
---- 5: 58
-    000058: type 74 (C_PATH), str 0 [], contents 54, next 0, prev 0
-        000054: type 70 (C_ELEMENT), str 112 [foo], contents 0, next 55, prev 0
-        000055: type 69 (C_DESCENDANT), str 116 [//], contents 0, next 56, prev 54
-        000056: type 70 (C_ELEMENT), str 119 [goo], contents 0, next 0, prev 55
 main: status: zero
 main: input '?!seven[x==4]/y[z==4]|fish'
 adding filter: '!seven[x==4]/y[z==4]|fish'
 added filter: 0
-xpath_01: test: filter expression feature is unsupported: descendant child (e.g. 'one//two')
 --- 0: 14
     000014: type 74 (C_PATH), str 0 [], contents 1, next 0, prev 0
         000001: type 70 (C_ELEMENT), str 1 [one], contents 2, next 0, prev 0
@@ -259,12 +252,7 @@ xpath_01: test: filter expression feature is unsupported: descendant child (e.g.
 --- 4: 51
     000051: type 73 (C_NOT), str 106 [!], contents 52, next 0, prev 0
         000052: type 70 (C_ELEMENT), str 108 [six], contents 0, next 0, prev 0
---- 5: 58
-    000058: type 74 (C_PATH), str 0 [], contents 54, next 0, prev 0
-        000054: type 70 (C_ELEMENT), str 112 [foo], contents 0, next 55, prev 0
-        000055: type 69 (C_DESCENDANT), str 116 [//], contents 0, next 56, prev 54
-        000056: type 70 (C_ELEMENT), str 119 [goo], contents 0, next 0, prev 55
---- 6: 59
+--- 5: 59
     000059: type 73 (C_NOT), str 123 [!], contents 60, next 0, prev 0
         000060: type 70 (C_ELEMENT), str 125 [seven], contents 61, next 68, prev 0
             000061: type 75 (C_PREDICATE), str 0 [], contents 63, next 0, prev 0
@@ -278,14 +266,13 @@ xpath_01: test: filter expression feature is unsupported: descendant child (e.g.
                     000072: type 74 (C_PATH), str 0 [], contents 70, next 73, prev 0
                         000070: type 70 (C_ELEMENT), str 148 [z], contents 0, next 0, prev 0
                     000073: type 53 (T_NUMBER), str 153 [4], contents 0, next 0, prev 72
---- 7: 78
+--- 6: 78
     000078: type 74 (C_PATH), str 0 [], contents 76, next 0, prev 0
         000076: type 70 (C_ELEMENT), str 159 [fish], contents 0, next 0, prev 0
 main: status: zero
 main: input '?some[long=one+two+three+four div 5 - 3]/more[stuff == here + they + are]/maybe[x<y && y <= z]'
 adding filter: 'some[long=one+two+three+four div 5 - 3]/more[stuff == here + they + are]/maybe[x<y && y <= z]'
 added filter: 0
-xpath_01: test: filter expression feature is unsupported: descendant child (e.g. 'one//two')
 xpath_01: test: filter expression feature is unsupported: plus sign ('+')
 --- 0: 14
     000014: type 74 (C_PATH), str 0 [], contents 1, next 0, prev 0
@@ -328,12 +315,7 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
 --- 4: 51
     000051: type 73 (C_NOT), str 106 [!], contents 52, next 0, prev 0
         000052: type 70 (C_ELEMENT), str 108 [six], contents 0, next 0, prev 0
---- 5: 58
-    000058: type 74 (C_PATH), str 0 [], contents 54, next 0, prev 0
-        000054: type 70 (C_ELEMENT), str 112 [foo], contents 0, next 55, prev 0
-        000055: type 69 (C_DESCENDANT), str 116 [//], contents 0, next 56, prev 54
-        000056: type 70 (C_ELEMENT), str 119 [goo], contents 0, next 0, prev 55
---- 6: 59
+--- 5: 59
     000059: type 73 (C_NOT), str 123 [!], contents 60, next 0, prev 0
         000060: type 70 (C_ELEMENT), str 125 [seven], contents 61, next 68, prev 0
             000061: type 75 (C_PREDICATE), str 0 [], contents 63, next 0, prev 0
@@ -347,10 +329,10 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
                     000072: type 74 (C_PATH), str 0 [], contents 70, next 73, prev 0
                         000070: type 70 (C_ELEMENT), str 148 [z], contents 0, next 0, prev 0
                     000073: type 53 (T_NUMBER), str 153 [4], contents 0, next 0, prev 72
---- 7: 78
+--- 6: 78
     000078: type 74 (C_PATH), str 0 [], contents 76, next 0, prev 0
         000076: type 70 (C_ELEMENT), str 159 [fish], contents 0, next 0, prev 0
---- 8: 131
+--- 7: 131
     000131: type 74 (C_PATH), str 0 [], contents 79, next 0, prev 0
         000079: type 70 (C_ELEMENT), str 164 [some], contents 80, next 101, prev 0
             000080: type 75 (C_PREDICATE), str 0 [], contents 82, next 0, prev 0
@@ -404,7 +386,6 @@ adding filter: 'item[a[b] = 1]'
 xpath_01: filter expression feature is unsupported: predicates inside predicates
 xpath_01: could not add the requested filter
 added filter: -1
-xpath_01: test: filter expression feature is unsupported: descendant child (e.g. 'one//two')
 xpath_01: test: filter expression feature is unsupported: plus sign ('+')
 --- 0: 14
     000014: type 74 (C_PATH), str 0 [], contents 1, next 0, prev 0
@@ -447,12 +428,7 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
 --- 4: 51
     000051: type 73 (C_NOT), str 106 [!], contents 52, next 0, prev 0
         000052: type 70 (C_ELEMENT), str 108 [six], contents 0, next 0, prev 0
---- 5: 58
-    000058: type 74 (C_PATH), str 0 [], contents 54, next 0, prev 0
-        000054: type 70 (C_ELEMENT), str 112 [foo], contents 0, next 55, prev 0
-        000055: type 69 (C_DESCENDANT), str 116 [//], contents 0, next 56, prev 54
-        000056: type 70 (C_ELEMENT), str 119 [goo], contents 0, next 0, prev 55
---- 6: 59
+--- 5: 59
     000059: type 73 (C_NOT), str 123 [!], contents 60, next 0, prev 0
         000060: type 70 (C_ELEMENT), str 125 [seven], contents 61, next 68, prev 0
             000061: type 75 (C_PREDICATE), str 0 [], contents 63, next 0, prev 0
@@ -466,10 +442,10 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
                     000072: type 74 (C_PATH), str 0 [], contents 70, next 73, prev 0
                         000070: type 70 (C_ELEMENT), str 148 [z], contents 0, next 0, prev 0
                     000073: type 53 (T_NUMBER), str 153 [4], contents 0, next 0, prev 72
---- 7: 78
+--- 6: 78
     000078: type 74 (C_PATH), str 0 [], contents 76, next 0, prev 0
         000076: type 70 (C_ELEMENT), str 159 [fish], contents 0, next 0, prev 0
---- 8: 131
+--- 7: 131
     000131: type 74 (C_PATH), str 0 [], contents 79, next 0, prev 0
         000079: type 70 (C_ELEMENT), str 164 [some], contents 80, next 101, prev 0
             000080: type 75 (C_PREDICATE), str 0 [], contents 82, next 0, prev 0
@@ -517,24 +493,12 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
                             000124: type 70 (C_ELEMENT), str 272 [y], contents 0, next 0, prev 0
                         000129: type 74 (C_PATH), str 0 [], contents 127, next 0, prev 126
                             000127: type 70 (C_ELEMENT), str 277 [z], contents 0, next 0, prev 0
---- 9: 144
-    000144: type 74 (C_PATH), str 0 [], contents 132, next 0, prev 0
-        000132: type 70 (C_ELEMENT), str 281 [item], contents 133, next 0, prev 0
-            000133: type 75 (C_PREDICATE), str 0 [], contents 139, next 0, prev 0
-                000139: type 14 (L_EQUALS), str 296 [=], contents 140, next 0, prev 0
-                    000140: type 74 (C_PATH), str 0 [], contents 134, next 141, prev 0
-                        000134: type 70 (C_ELEMENT), str 288 [a], contents 135, next 0, prev 0
-                            000135: type 75 (C_PREDICATE), str 0 [], contents 138, next 0, prev 0
-                                000138: type 74 (C_PATH), str 0 [], contents 136, next 0, prev 0
-                                    000136: type 70 (C_ELEMENT), str 292 [b], contents 0, next 0, prev 0
-                    000141: type 53 (T_NUMBER), str 298 [1], contents 0, next 0, prev 140
 main: status: zero
 main: input '?item[a/b = 1]'
 adding filter: 'item[a/b = 1]'
 xpath_01: filter expression feature is unsupported: Multi-element paths in predicates
 xpath_01: could not add the requested filter
 added filter: -1
-xpath_01: test: filter expression feature is unsupported: descendant child (e.g. 'one//two')
 xpath_01: test: filter expression feature is unsupported: plus sign ('+')
 --- 0: 14
     000014: type 74 (C_PATH), str 0 [], contents 1, next 0, prev 0
@@ -577,12 +541,7 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
 --- 4: 51
     000051: type 73 (C_NOT), str 106 [!], contents 52, next 0, prev 0
         000052: type 70 (C_ELEMENT), str 108 [six], contents 0, next 0, prev 0
---- 5: 58
-    000058: type 74 (C_PATH), str 0 [], contents 54, next 0, prev 0
-        000054: type 70 (C_ELEMENT), str 112 [foo], contents 0, next 55, prev 0
-        000055: type 69 (C_DESCENDANT), str 116 [//], contents 0, next 56, prev 54
-        000056: type 70 (C_ELEMENT), str 119 [goo], contents 0, next 0, prev 55
---- 6: 59
+--- 5: 59
     000059: type 73 (C_NOT), str 123 [!], contents 60, next 0, prev 0
         000060: type 70 (C_ELEMENT), str 125 [seven], contents 61, next 68, prev 0
             000061: type 75 (C_PREDICATE), str 0 [], contents 63, next 0, prev 0
@@ -596,10 +555,10 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
                     000072: type 74 (C_PATH), str 0 [], contents 70, next 73, prev 0
                         000070: type 70 (C_ELEMENT), str 148 [z], contents 0, next 0, prev 0
                     000073: type 53 (T_NUMBER), str 153 [4], contents 0, next 0, prev 72
---- 7: 78
+--- 6: 78
     000078: type 74 (C_PATH), str 0 [], contents 76, next 0, prev 0
         000076: type 70 (C_ELEMENT), str 159 [fish], contents 0, next 0, prev 0
---- 8: 131
+--- 7: 131
     000131: type 74 (C_PATH), str 0 [], contents 79, next 0, prev 0
         000079: type 70 (C_ELEMENT), str 164 [some], contents 80, next 101, prev 0
             000080: type 75 (C_PREDICATE), str 0 [], contents 82, next 0, prev 0
@@ -647,26 +606,6 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
                             000124: type 70 (C_ELEMENT), str 272 [y], contents 0, next 0, prev 0
                         000129: type 74 (C_PATH), str 0 [], contents 127, next 0, prev 126
                             000127: type 70 (C_ELEMENT), str 277 [z], contents 0, next 0, prev 0
---- 9: 144
-    000144: type 74 (C_PATH), str 0 [], contents 132, next 0, prev 0
-        000132: type 70 (C_ELEMENT), str 281 [item], contents 133, next 0, prev 0
-            000133: type 75 (C_PREDICATE), str 0 [], contents 139, next 0, prev 0
-                000139: type 14 (L_EQUALS), str 296 [=], contents 140, next 0, prev 0
-                    000140: type 74 (C_PATH), str 0 [], contents 134, next 141, prev 0
-                        000134: type 70 (C_ELEMENT), str 288 [a], contents 135, next 0, prev 0
-                            000135: type 75 (C_PREDICATE), str 0 [], contents 138, next 0, prev 0
-                                000138: type 74 (C_PATH), str 0 [], contents 136, next 0, prev 0
-                                    000136: type 70 (C_ELEMENT), str 292 [b], contents 0, next 0, prev 0
-                    000141: type 53 (T_NUMBER), str 298 [1], contents 0, next 0, prev 140
---- 10: 155
-    000155: type 74 (C_PATH), str 0 [], contents 145, next 0, prev 0
-        000145: type 70 (C_ELEMENT), str 302 [item], contents 146, next 0, prev 0
-            000146: type 75 (C_PREDICATE), str 0 [], contents 150, next 0, prev 0
-                000150: type 14 (L_EQUALS), str 315 [=], contents 151, next 0, prev 0
-                    000151: type 74 (C_PATH), str 0 [], contents 147, next 152, prev 0
-                        000147: type 70 (C_ELEMENT), str 309 [a], contents 0, next 149, prev 0
-                        000149: type 70 (C_ELEMENT), str 313 [b], contents 0, next 0, prev 147
-                    000152: type 53 (T_NUMBER), str 317 [1], contents 0, next 0, prev 151
 main: status: zero
 main: input '##broken: dangling relational operator (dot context)'
 main: input '?cost[. > ]'
@@ -674,7 +613,6 @@ adding filter: 'cost[. > ]'
 xpath_01: filter expression error: unexpected input: close bracket (']'); expected attribute axis ('@'), minus sign ('-'), not sign ('!'), open parentheses ('('), slash ('/'), asterisk ('*'), etc.
 xpath_01: could not add the requested filter
 added filter: -1
-xpath_01: test: filter expression feature is unsupported: descendant child (e.g. 'one//two')
 xpath_01: test: filter expression feature is unsupported: plus sign ('+')
 --- 0: 14
     000014: type 74 (C_PATH), str 0 [], contents 1, next 0, prev 0
@@ -717,12 +655,7 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
 --- 4: 51
     000051: type 73 (C_NOT), str 106 [!], contents 52, next 0, prev 0
         000052: type 70 (C_ELEMENT), str 108 [six], contents 0, next 0, prev 0
---- 5: 58
-    000058: type 74 (C_PATH), str 0 [], contents 54, next 0, prev 0
-        000054: type 70 (C_ELEMENT), str 112 [foo], contents 0, next 55, prev 0
-        000055: type 69 (C_DESCENDANT), str 116 [//], contents 0, next 56, prev 54
-        000056: type 70 (C_ELEMENT), str 119 [goo], contents 0, next 0, prev 55
---- 6: 59
+--- 5: 59
     000059: type 73 (C_NOT), str 123 [!], contents 60, next 0, prev 0
         000060: type 70 (C_ELEMENT), str 125 [seven], contents 61, next 68, prev 0
             000061: type 75 (C_PREDICATE), str 0 [], contents 63, next 0, prev 0
@@ -736,10 +669,10 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
                     000072: type 74 (C_PATH), str 0 [], contents 70, next 73, prev 0
                         000070: type 70 (C_ELEMENT), str 148 [z], contents 0, next 0, prev 0
                     000073: type 53 (T_NUMBER), str 153 [4], contents 0, next 0, prev 72
---- 7: 78
+--- 6: 78
     000078: type 74 (C_PATH), str 0 [], contents 76, next 0, prev 0
         000076: type 70 (C_ELEMENT), str 159 [fish], contents 0, next 0, prev 0
---- 8: 131
+--- 7: 131
     000131: type 74 (C_PATH), str 0 [], contents 79, next 0, prev 0
         000079: type 70 (C_ELEMENT), str 164 [some], contents 80, next 101, prev 0
             000080: type 75 (C_PREDICATE), str 0 [], contents 82, next 0, prev 0
@@ -787,26 +720,6 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
                             000124: type 70 (C_ELEMENT), str 272 [y], contents 0, next 0, prev 0
                         000129: type 74 (C_PATH), str 0 [], contents 127, next 0, prev 126
                             000127: type 70 (C_ELEMENT), str 277 [z], contents 0, next 0, prev 0
---- 9: 144
-    000144: type 74 (C_PATH), str 0 [], contents 132, next 0, prev 0
-        000132: type 70 (C_ELEMENT), str 281 [item], contents 133, next 0, prev 0
-            000133: type 75 (C_PREDICATE), str 0 [], contents 139, next 0, prev 0
-                000139: type 14 (L_EQUALS), str 296 [=], contents 140, next 0, prev 0
-                    000140: type 74 (C_PATH), str 0 [], contents 134, next 141, prev 0
-                        000134: type 70 (C_ELEMENT), str 288 [a], contents 135, next 0, prev 0
-                            000135: type 75 (C_PREDICATE), str 0 [], contents 138, next 0, prev 0
-                                000138: type 74 (C_PATH), str 0 [], contents 136, next 0, prev 0
-                                    000136: type 70 (C_ELEMENT), str 292 [b], contents 0, next 0, prev 0
-                    000141: type 53 (T_NUMBER), str 298 [1], contents 0, next 0, prev 140
---- 10: 155
-    000155: type 74 (C_PATH), str 0 [], contents 145, next 0, prev 0
-        000145: type 70 (C_ELEMENT), str 302 [item], contents 146, next 0, prev 0
-            000146: type 75 (C_PREDICATE), str 0 [], contents 150, next 0, prev 0
-                000150: type 14 (L_EQUALS), str 315 [=], contents 151, next 0, prev 0
-                    000151: type 74 (C_PATH), str 0 [], contents 147, next 152, prev 0
-                        000147: type 70 (C_ELEMENT), str 309 [a], contents 0, next 149, prev 0
-                        000149: type 70 (C_ELEMENT), str 313 [b], contents 0, next 0, prev 147
-                    000152: type 53 (T_NUMBER), str 317 [1], contents 0, next 0, prev 151
 main: status: zero
 main: input '##broken: empty predicate'
 main: input '?item['
@@ -814,7 +727,6 @@ adding filter: 'item['
 xpath_01: filter expression error: unexpected input: end of expression; expected attribute axis ('@'), minus sign ('-'), not sign ('!'), open parentheses ('('), slash ('/'), asterisk ('*'), etc.
 xpath_01: could not add the requested filter
 added filter: -1
-xpath_01: test: filter expression feature is unsupported: descendant child (e.g. 'one//two')
 xpath_01: test: filter expression feature is unsupported: plus sign ('+')
 --- 0: 14
     000014: type 74 (C_PATH), str 0 [], contents 1, next 0, prev 0
@@ -857,12 +769,7 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
 --- 4: 51
     000051: type 73 (C_NOT), str 106 [!], contents 52, next 0, prev 0
         000052: type 70 (C_ELEMENT), str 108 [six], contents 0, next 0, prev 0
---- 5: 58
-    000058: type 74 (C_PATH), str 0 [], contents 54, next 0, prev 0
-        000054: type 70 (C_ELEMENT), str 112 [foo], contents 0, next 55, prev 0
-        000055: type 69 (C_DESCENDANT), str 116 [//], contents 0, next 56, prev 54
-        000056: type 70 (C_ELEMENT), str 119 [goo], contents 0, next 0, prev 55
---- 6: 59
+--- 5: 59
     000059: type 73 (C_NOT), str 123 [!], contents 60, next 0, prev 0
         000060: type 70 (C_ELEMENT), str 125 [seven], contents 61, next 68, prev 0
             000061: type 75 (C_PREDICATE), str 0 [], contents 63, next 0, prev 0
@@ -876,10 +783,10 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
                     000072: type 74 (C_PATH), str 0 [], contents 70, next 73, prev 0
                         000070: type 70 (C_ELEMENT), str 148 [z], contents 0, next 0, prev 0
                     000073: type 53 (T_NUMBER), str 153 [4], contents 0, next 0, prev 72
---- 7: 78
+--- 6: 78
     000078: type 74 (C_PATH), str 0 [], contents 76, next 0, prev 0
         000076: type 70 (C_ELEMENT), str 159 [fish], contents 0, next 0, prev 0
---- 8: 131
+--- 7: 131
     000131: type 74 (C_PATH), str 0 [], contents 79, next 0, prev 0
         000079: type 70 (C_ELEMENT), str 164 [some], contents 80, next 101, prev 0
             000080: type 75 (C_PREDICATE), str 0 [], contents 82, next 0, prev 0
@@ -927,26 +834,6 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
                             000124: type 70 (C_ELEMENT), str 272 [y], contents 0, next 0, prev 0
                         000129: type 74 (C_PATH), str 0 [], contents 127, next 0, prev 126
                             000127: type 70 (C_ELEMENT), str 277 [z], contents 0, next 0, prev 0
---- 9: 144
-    000144: type 74 (C_PATH), str 0 [], contents 132, next 0, prev 0
-        000132: type 70 (C_ELEMENT), str 281 [item], contents 133, next 0, prev 0
-            000133: type 75 (C_PREDICATE), str 0 [], contents 139, next 0, prev 0
-                000139: type 14 (L_EQUALS), str 296 [=], contents 140, next 0, prev 0
-                    000140: type 74 (C_PATH), str 0 [], contents 134, next 141, prev 0
-                        000134: type 70 (C_ELEMENT), str 288 [a], contents 135, next 0, prev 0
-                            000135: type 75 (C_PREDICATE), str 0 [], contents 138, next 0, prev 0
-                                000138: type 74 (C_PATH), str 0 [], contents 136, next 0, prev 0
-                                    000136: type 70 (C_ELEMENT), str 292 [b], contents 0, next 0, prev 0
-                    000141: type 53 (T_NUMBER), str 298 [1], contents 0, next 0, prev 140
---- 10: 155
-    000155: type 74 (C_PATH), str 0 [], contents 145, next 0, prev 0
-        000145: type 70 (C_ELEMENT), str 302 [item], contents 146, next 0, prev 0
-            000146: type 75 (C_PREDICATE), str 0 [], contents 150, next 0, prev 0
-                000150: type 14 (L_EQUALS), str 315 [=], contents 151, next 0, prev 0
-                    000151: type 74 (C_PATH), str 0 [], contents 147, next 152, prev 0
-                        000147: type 70 (C_ELEMENT), str 309 [a], contents 0, next 149, prev 0
-                        000149: type 70 (C_ELEMENT), str 313 [b], contents 0, next 0, prev 147
-                    000152: type 53 (T_NUMBER), str 317 [1], contents 0, next 0, prev 151
 main: status: zero
 main: input '##broken: trailing operator after path step'
 main: input '?a +'
@@ -954,7 +841,6 @@ adding filter: 'a +'
 xpath_01: filter expression error: unexpected input: plus sign ('+'); expected open bracket ('['), slash ('/') or union operator ('|')
 xpath_01: could not add the requested filter
 added filter: -1
-xpath_01: test: filter expression feature is unsupported: descendant child (e.g. 'one//two')
 xpath_01: test: filter expression feature is unsupported: plus sign ('+')
 --- 0: 14
     000014: type 74 (C_PATH), str 0 [], contents 1, next 0, prev 0
@@ -997,12 +883,7 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
 --- 4: 51
     000051: type 73 (C_NOT), str 106 [!], contents 52, next 0, prev 0
         000052: type 70 (C_ELEMENT), str 108 [six], contents 0, next 0, prev 0
---- 5: 58
-    000058: type 74 (C_PATH), str 0 [], contents 54, next 0, prev 0
-        000054: type 70 (C_ELEMENT), str 112 [foo], contents 0, next 55, prev 0
-        000055: type 69 (C_DESCENDANT), str 116 [//], contents 0, next 56, prev 54
-        000056: type 70 (C_ELEMENT), str 119 [goo], contents 0, next 0, prev 55
---- 6: 59
+--- 5: 59
     000059: type 73 (C_NOT), str 123 [!], contents 60, next 0, prev 0
         000060: type 70 (C_ELEMENT), str 125 [seven], contents 61, next 68, prev 0
             000061: type 75 (C_PREDICATE), str 0 [], contents 63, next 0, prev 0
@@ -1016,10 +897,10 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
                     000072: type 74 (C_PATH), str 0 [], contents 70, next 73, prev 0
                         000070: type 70 (C_ELEMENT), str 148 [z], contents 0, next 0, prev 0
                     000073: type 53 (T_NUMBER), str 153 [4], contents 0, next 0, prev 72
---- 7: 78
+--- 6: 78
     000078: type 74 (C_PATH), str 0 [], contents 76, next 0, prev 0
         000076: type 70 (C_ELEMENT), str 159 [fish], contents 0, next 0, prev 0
---- 8: 131
+--- 7: 131
     000131: type 74 (C_PATH), str 0 [], contents 79, next 0, prev 0
         000079: type 70 (C_ELEMENT), str 164 [some], contents 80, next 101, prev 0
             000080: type 75 (C_PREDICATE), str 0 [], contents 82, next 0, prev 0
@@ -1067,26 +948,6 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
                             000124: type 70 (C_ELEMENT), str 272 [y], contents 0, next 0, prev 0
                         000129: type 74 (C_PATH), str 0 [], contents 127, next 0, prev 126
                             000127: type 70 (C_ELEMENT), str 277 [z], contents 0, next 0, prev 0
---- 9: 144
-    000144: type 74 (C_PATH), str 0 [], contents 132, next 0, prev 0
-        000132: type 70 (C_ELEMENT), str 281 [item], contents 133, next 0, prev 0
-            000133: type 75 (C_PREDICATE), str 0 [], contents 139, next 0, prev 0
-                000139: type 14 (L_EQUALS), str 296 [=], contents 140, next 0, prev 0
-                    000140: type 74 (C_PATH), str 0 [], contents 134, next 141, prev 0
-                        000134: type 70 (C_ELEMENT), str 288 [a], contents 135, next 0, prev 0
-                            000135: type 75 (C_PREDICATE), str 0 [], contents 138, next 0, prev 0
-                                000138: type 74 (C_PATH), str 0 [], contents 136, next 0, prev 0
-                                    000136: type 70 (C_ELEMENT), str 292 [b], contents 0, next 0, prev 0
-                    000141: type 53 (T_NUMBER), str 298 [1], contents 0, next 0, prev 140
---- 10: 155
-    000155: type 74 (C_PATH), str 0 [], contents 145, next 0, prev 0
-        000145: type 70 (C_ELEMENT), str 302 [item], contents 146, next 0, prev 0
-            000146: type 75 (C_PREDICATE), str 0 [], contents 150, next 0, prev 0
-                000150: type 14 (L_EQUALS), str 315 [=], contents 151, next 0, prev 0
-                    000151: type 74 (C_PATH), str 0 [], contents 147, next 152, prev 0
-                        000147: type 70 (C_ELEMENT), str 309 [a], contents 0, next 149, prev 0
-                        000149: type 70 (C_ELEMENT), str 313 [b], contents 0, next 0, prev 147
-                    000152: type 53 (T_NUMBER), str 317 [1], contents 0, next 0, prev 151
 main: status: zero
 main: input '##broken: attribute reference with missing name'
 main: input '?foo[@]'
@@ -1094,7 +955,6 @@ adding filter: 'foo[@]'
 xpath_01: filter expression error: unexpected input: close bracket (']'); expected asterisk ('*') or bare word string
 xpath_01: could not add the requested filter
 added filter: -1
-xpath_01: test: filter expression feature is unsupported: descendant child (e.g. 'one//two')
 xpath_01: test: filter expression feature is unsupported: plus sign ('+')
 --- 0: 14
     000014: type 74 (C_PATH), str 0 [], contents 1, next 0, prev 0
@@ -1137,12 +997,7 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
 --- 4: 51
     000051: type 73 (C_NOT), str 106 [!], contents 52, next 0, prev 0
         000052: type 70 (C_ELEMENT), str 108 [six], contents 0, next 0, prev 0
---- 5: 58
-    000058: type 74 (C_PATH), str 0 [], contents 54, next 0, prev 0
-        000054: type 70 (C_ELEMENT), str 112 [foo], contents 0, next 55, prev 0
-        000055: type 69 (C_DESCENDANT), str 116 [//], contents 0, next 56, prev 54
-        000056: type 70 (C_ELEMENT), str 119 [goo], contents 0, next 0, prev 55
---- 6: 59
+--- 5: 59
     000059: type 73 (C_NOT), str 123 [!], contents 60, next 0, prev 0
         000060: type 70 (C_ELEMENT), str 125 [seven], contents 61, next 68, prev 0
             000061: type 75 (C_PREDICATE), str 0 [], contents 63, next 0, prev 0
@@ -1156,10 +1011,10 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
                     000072: type 74 (C_PATH), str 0 [], contents 70, next 73, prev 0
                         000070: type 70 (C_ELEMENT), str 148 [z], contents 0, next 0, prev 0
                     000073: type 53 (T_NUMBER), str 153 [4], contents 0, next 0, prev 72
---- 7: 78
+--- 6: 78
     000078: type 74 (C_PATH), str 0 [], contents 76, next 0, prev 0
         000076: type 70 (C_ELEMENT), str 159 [fish], contents 0, next 0, prev 0
---- 8: 131
+--- 7: 131
     000131: type 74 (C_PATH), str 0 [], contents 79, next 0, prev 0
         000079: type 70 (C_ELEMENT), str 164 [some], contents 80, next 101, prev 0
             000080: type 75 (C_PREDICATE), str 0 [], contents 82, next 0, prev 0
@@ -1207,33 +1062,12 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
                             000124: type 70 (C_ELEMENT), str 272 [y], contents 0, next 0, prev 0
                         000129: type 74 (C_PATH), str 0 [], contents 127, next 0, prev 126
                             000127: type 70 (C_ELEMENT), str 277 [z], contents 0, next 0, prev 0
---- 9: 144
-    000144: type 74 (C_PATH), str 0 [], contents 132, next 0, prev 0
-        000132: type 70 (C_ELEMENT), str 281 [item], contents 133, next 0, prev 0
-            000133: type 75 (C_PREDICATE), str 0 [], contents 139, next 0, prev 0
-                000139: type 14 (L_EQUALS), str 296 [=], contents 140, next 0, prev 0
-                    000140: type 74 (C_PATH), str 0 [], contents 134, next 141, prev 0
-                        000134: type 70 (C_ELEMENT), str 288 [a], contents 135, next 0, prev 0
-                            000135: type 75 (C_PREDICATE), str 0 [], contents 138, next 0, prev 0
-                                000138: type 74 (C_PATH), str 0 [], contents 136, next 0, prev 0
-                                    000136: type 70 (C_ELEMENT), str 292 [b], contents 0, next 0, prev 0
-                    000141: type 53 (T_NUMBER), str 298 [1], contents 0, next 0, prev 140
---- 10: 155
-    000155: type 74 (C_PATH), str 0 [], contents 145, next 0, prev 0
-        000145: type 70 (C_ELEMENT), str 302 [item], contents 146, next 0, prev 0
-            000146: type 75 (C_PREDICATE), str 0 [], contents 150, next 0, prev 0
-                000150: type 14 (L_EQUALS), str 315 [=], contents 151, next 0, prev 0
-                    000151: type 74 (C_PATH), str 0 [], contents 147, next 152, prev 0
-                        000147: type 70 (C_ELEMENT), str 309 [a], contents 0, next 149, prev 0
-                        000149: type 70 (C_ELEMENT), str 313 [b], contents 0, next 0, prev 147
-                    000152: type 53 (T_NUMBER), str 317 [1], contents 0, next 0, prev 151
 main: status: zero
 main: input '?one[two(three(foo'
 adding filter: 'one[two(three(foo'
 xpath_01: filter expression error: unexpected input: end of expression; expected comma (','), logical AND operator ('&&'), equality operator ('=='), logical OR operator ('||'), equal sign ('='), greater-than operator ('>'), etc.
 xpath_01: could not add the requested filter
 added filter: -1
-xpath_01: test: filter expression feature is unsupported: descendant child (e.g. 'one//two')
 xpath_01: test: filter expression feature is unsupported: plus sign ('+')
 --- 0: 14
     000014: type 74 (C_PATH), str 0 [], contents 1, next 0, prev 0
@@ -1276,12 +1110,7 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
 --- 4: 51
     000051: type 73 (C_NOT), str 106 [!], contents 52, next 0, prev 0
         000052: type 70 (C_ELEMENT), str 108 [six], contents 0, next 0, prev 0
---- 5: 58
-    000058: type 74 (C_PATH), str 0 [], contents 54, next 0, prev 0
-        000054: type 70 (C_ELEMENT), str 112 [foo], contents 0, next 55, prev 0
-        000055: type 69 (C_DESCENDANT), str 116 [//], contents 0, next 56, prev 54
-        000056: type 70 (C_ELEMENT), str 119 [goo], contents 0, next 0, prev 55
---- 6: 59
+--- 5: 59
     000059: type 73 (C_NOT), str 123 [!], contents 60, next 0, prev 0
         000060: type 70 (C_ELEMENT), str 125 [seven], contents 61, next 68, prev 0
             000061: type 75 (C_PREDICATE), str 0 [], contents 63, next 0, prev 0
@@ -1295,10 +1124,10 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
                     000072: type 74 (C_PATH), str 0 [], contents 70, next 73, prev 0
                         000070: type 70 (C_ELEMENT), str 148 [z], contents 0, next 0, prev 0
                     000073: type 53 (T_NUMBER), str 153 [4], contents 0, next 0, prev 72
---- 7: 78
+--- 6: 78
     000078: type 74 (C_PATH), str 0 [], contents 76, next 0, prev 0
         000076: type 70 (C_ELEMENT), str 159 [fish], contents 0, next 0, prev 0
---- 8: 131
+--- 7: 131
     000131: type 74 (C_PATH), str 0 [], contents 79, next 0, prev 0
         000079: type 70 (C_ELEMENT), str 164 [some], contents 80, next 101, prev 0
             000080: type 75 (C_PREDICATE), str 0 [], contents 82, next 0, prev 0
@@ -1346,33 +1175,12 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
                             000124: type 70 (C_ELEMENT), str 272 [y], contents 0, next 0, prev 0
                         000129: type 74 (C_PATH), str 0 [], contents 127, next 0, prev 126
                             000127: type 70 (C_ELEMENT), str 277 [z], contents 0, next 0, prev 0
---- 9: 144
-    000144: type 74 (C_PATH), str 0 [], contents 132, next 0, prev 0
-        000132: type 70 (C_ELEMENT), str 281 [item], contents 133, next 0, prev 0
-            000133: type 75 (C_PREDICATE), str 0 [], contents 139, next 0, prev 0
-                000139: type 14 (L_EQUALS), str 296 [=], contents 140, next 0, prev 0
-                    000140: type 74 (C_PATH), str 0 [], contents 134, next 141, prev 0
-                        000134: type 70 (C_ELEMENT), str 288 [a], contents 135, next 0, prev 0
-                            000135: type 75 (C_PREDICATE), str 0 [], contents 138, next 0, prev 0
-                                000138: type 74 (C_PATH), str 0 [], contents 136, next 0, prev 0
-                                    000136: type 70 (C_ELEMENT), str 292 [b], contents 0, next 0, prev 0
-                    000141: type 53 (T_NUMBER), str 298 [1], contents 0, next 0, prev 140
---- 10: 155
-    000155: type 74 (C_PATH), str 0 [], contents 145, next 0, prev 0
-        000145: type 70 (C_ELEMENT), str 302 [item], contents 146, next 0, prev 0
-            000146: type 75 (C_PREDICATE), str 0 [], contents 150, next 0, prev 0
-                000150: type 14 (L_EQUALS), str 315 [=], contents 151, next 0, prev 0
-                    000151: type 74 (C_PATH), str 0 [], contents 147, next 152, prev 0
-                        000147: type 70 (C_ELEMENT), str 309 [a], contents 0, next 149, prev 0
-                        000149: type 70 (C_ELEMENT), str 313 [b], contents 0, next 0, prev 147
-                    000152: type 53 (T_NUMBER), str 317 [1], contents 0, next 0, prev 151
 main: status: zero
 main: input '?two[()]'
 adding filter: 'two[()]'
 xpath_01: filter expression error: unexpected input: close parentheses (')'); expected attribute axis ('@'), minus sign ('-'), not sign ('!'), open parentheses ('('), slash ('/'), asterisk ('*'), etc.
 xpath_01: could not add the requested filter
 added filter: -1
-xpath_01: test: filter expression feature is unsupported: descendant child (e.g. 'one//two')
 xpath_01: test: filter expression feature is unsupported: plus sign ('+')
 --- 0: 14
     000014: type 74 (C_PATH), str 0 [], contents 1, next 0, prev 0
@@ -1415,12 +1223,7 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
 --- 4: 51
     000051: type 73 (C_NOT), str 106 [!], contents 52, next 0, prev 0
         000052: type 70 (C_ELEMENT), str 108 [six], contents 0, next 0, prev 0
---- 5: 58
-    000058: type 74 (C_PATH), str 0 [], contents 54, next 0, prev 0
-        000054: type 70 (C_ELEMENT), str 112 [foo], contents 0, next 55, prev 0
-        000055: type 69 (C_DESCENDANT), str 116 [//], contents 0, next 56, prev 54
-        000056: type 70 (C_ELEMENT), str 119 [goo], contents 0, next 0, prev 55
---- 6: 59
+--- 5: 59
     000059: type 73 (C_NOT), str 123 [!], contents 60, next 0, prev 0
         000060: type 70 (C_ELEMENT), str 125 [seven], contents 61, next 68, prev 0
             000061: type 75 (C_PREDICATE), str 0 [], contents 63, next 0, prev 0
@@ -1434,10 +1237,10 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
                     000072: type 74 (C_PATH), str 0 [], contents 70, next 73, prev 0
                         000070: type 70 (C_ELEMENT), str 148 [z], contents 0, next 0, prev 0
                     000073: type 53 (T_NUMBER), str 153 [4], contents 0, next 0, prev 72
---- 7: 78
+--- 6: 78
     000078: type 74 (C_PATH), str 0 [], contents 76, next 0, prev 0
         000076: type 70 (C_ELEMENT), str 159 [fish], contents 0, next 0, prev 0
---- 8: 131
+--- 7: 131
     000131: type 74 (C_PATH), str 0 [], contents 79, next 0, prev 0
         000079: type 70 (C_ELEMENT), str 164 [some], contents 80, next 101, prev 0
             000080: type 75 (C_PREDICATE), str 0 [], contents 82, next 0, prev 0
@@ -1485,33 +1288,12 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
                             000124: type 70 (C_ELEMENT), str 272 [y], contents 0, next 0, prev 0
                         000129: type 74 (C_PATH), str 0 [], contents 127, next 0, prev 126
                             000127: type 70 (C_ELEMENT), str 277 [z], contents 0, next 0, prev 0
---- 9: 144
-    000144: type 74 (C_PATH), str 0 [], contents 132, next 0, prev 0
-        000132: type 70 (C_ELEMENT), str 281 [item], contents 133, next 0, prev 0
-            000133: type 75 (C_PREDICATE), str 0 [], contents 139, next 0, prev 0
-                000139: type 14 (L_EQUALS), str 296 [=], contents 140, next 0, prev 0
-                    000140: type 74 (C_PATH), str 0 [], contents 134, next 141, prev 0
-                        000134: type 70 (C_ELEMENT), str 288 [a], contents 135, next 0, prev 0
-                            000135: type 75 (C_PREDICATE), str 0 [], contents 138, next 0, prev 0
-                                000138: type 74 (C_PATH), str 0 [], contents 136, next 0, prev 0
-                                    000136: type 70 (C_ELEMENT), str 292 [b], contents 0, next 0, prev 0
-                    000141: type 53 (T_NUMBER), str 298 [1], contents 0, next 0, prev 140
---- 10: 155
-    000155: type 74 (C_PATH), str 0 [], contents 145, next 0, prev 0
-        000145: type 70 (C_ELEMENT), str 302 [item], contents 146, next 0, prev 0
-            000146: type 75 (C_PREDICATE), str 0 [], contents 150, next 0, prev 0
-                000150: type 14 (L_EQUALS), str 315 [=], contents 151, next 0, prev 0
-                    000151: type 74 (C_PATH), str 0 [], contents 147, next 152, prev 0
-                        000147: type 70 (C_ELEMENT), str 309 [a], contents 0, next 149, prev 0
-                        000149: type 70 (C_ELEMENT), str 313 [b], contents 0, next 0, prev 147
-                    000152: type 53 (T_NUMBER), str 317 [1], contents 0, next 0, prev 151
 main: status: zero
 main: input '?three[x+(]'
 adding filter: 'three[x+(]'
 xpath_01: filter expression error: unexpected input: close bracket (']'); expected attribute axis ('@'), minus sign ('-'), not sign ('!'), open parentheses ('('), slash ('/'), asterisk ('*'), etc.
 xpath_01: could not add the requested filter
 added filter: -1
-xpath_01: test: filter expression feature is unsupported: descendant child (e.g. 'one//two')
 xpath_01: test: filter expression feature is unsupported: plus sign ('+')
 --- 0: 14
     000014: type 74 (C_PATH), str 0 [], contents 1, next 0, prev 0
@@ -1554,12 +1336,7 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
 --- 4: 51
     000051: type 73 (C_NOT), str 106 [!], contents 52, next 0, prev 0
         000052: type 70 (C_ELEMENT), str 108 [six], contents 0, next 0, prev 0
---- 5: 58
-    000058: type 74 (C_PATH), str 0 [], contents 54, next 0, prev 0
-        000054: type 70 (C_ELEMENT), str 112 [foo], contents 0, next 55, prev 0
-        000055: type 69 (C_DESCENDANT), str 116 [//], contents 0, next 56, prev 54
-        000056: type 70 (C_ELEMENT), str 119 [goo], contents 0, next 0, prev 55
---- 6: 59
+--- 5: 59
     000059: type 73 (C_NOT), str 123 [!], contents 60, next 0, prev 0
         000060: type 70 (C_ELEMENT), str 125 [seven], contents 61, next 68, prev 0
             000061: type 75 (C_PREDICATE), str 0 [], contents 63, next 0, prev 0
@@ -1573,10 +1350,10 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
                     000072: type 74 (C_PATH), str 0 [], contents 70, next 73, prev 0
                         000070: type 70 (C_ELEMENT), str 148 [z], contents 0, next 0, prev 0
                     000073: type 53 (T_NUMBER), str 153 [4], contents 0, next 0, prev 72
---- 7: 78
+--- 6: 78
     000078: type 74 (C_PATH), str 0 [], contents 76, next 0, prev 0
         000076: type 70 (C_ELEMENT), str 159 [fish], contents 0, next 0, prev 0
---- 8: 131
+--- 7: 131
     000131: type 74 (C_PATH), str 0 [], contents 79, next 0, prev 0
         000079: type 70 (C_ELEMENT), str 164 [some], contents 80, next 101, prev 0
             000080: type 75 (C_PREDICATE), str 0 [], contents 82, next 0, prev 0
@@ -1624,33 +1401,12 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
                             000124: type 70 (C_ELEMENT), str 272 [y], contents 0, next 0, prev 0
                         000129: type 74 (C_PATH), str 0 [], contents 127, next 0, prev 126
                             000127: type 70 (C_ELEMENT), str 277 [z], contents 0, next 0, prev 0
---- 9: 144
-    000144: type 74 (C_PATH), str 0 [], contents 132, next 0, prev 0
-        000132: type 70 (C_ELEMENT), str 281 [item], contents 133, next 0, prev 0
-            000133: type 75 (C_PREDICATE), str 0 [], contents 139, next 0, prev 0
-                000139: type 14 (L_EQUALS), str 296 [=], contents 140, next 0, prev 0
-                    000140: type 74 (C_PATH), str 0 [], contents 134, next 141, prev 0
-                        000134: type 70 (C_ELEMENT), str 288 [a], contents 135, next 0, prev 0
-                            000135: type 75 (C_PREDICATE), str 0 [], contents 138, next 0, prev 0
-                                000138: type 74 (C_PATH), str 0 [], contents 136, next 0, prev 0
-                                    000136: type 70 (C_ELEMENT), str 292 [b], contents 0, next 0, prev 0
-                    000141: type 53 (T_NUMBER), str 298 [1], contents 0, next 0, prev 140
---- 10: 155
-    000155: type 74 (C_PATH), str 0 [], contents 145, next 0, prev 0
-        000145: type 70 (C_ELEMENT), str 302 [item], contents 146, next 0, prev 0
-            000146: type 75 (C_PREDICATE), str 0 [], contents 150, next 0, prev 0
-                000150: type 14 (L_EQUALS), str 315 [=], contents 151, next 0, prev 0
-                    000151: type 74 (C_PATH), str 0 [], contents 147, next 152, prev 0
-                        000147: type 70 (C_ELEMENT), str 309 [a], contents 0, next 149, prev 0
-                        000149: type 70 (C_ELEMENT), str 313 [b], contents 0, next 0, prev 147
-                    000152: type 53 (T_NUMBER), str 317 [1], contents 0, next 0, prev 151
 main: status: zero
 main: input '?four[) - seven]'
 adding filter: 'four[) - seven]'
 xpath_01: filter expression error: unexpected input: close parentheses (')'); expected attribute axis ('@'), minus sign ('-'), not sign ('!'), open parentheses ('('), slash ('/'), asterisk ('*'), etc.
 xpath_01: could not add the requested filter
 added filter: -1
-xpath_01: test: filter expression feature is unsupported: descendant child (e.g. 'one//two')
 xpath_01: test: filter expression feature is unsupported: plus sign ('+')
 --- 0: 14
     000014: type 74 (C_PATH), str 0 [], contents 1, next 0, prev 0
@@ -1693,12 +1449,7 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
 --- 4: 51
     000051: type 73 (C_NOT), str 106 [!], contents 52, next 0, prev 0
         000052: type 70 (C_ELEMENT), str 108 [six], contents 0, next 0, prev 0
---- 5: 58
-    000058: type 74 (C_PATH), str 0 [], contents 54, next 0, prev 0
-        000054: type 70 (C_ELEMENT), str 112 [foo], contents 0, next 55, prev 0
-        000055: type 69 (C_DESCENDANT), str 116 [//], contents 0, next 56, prev 54
-        000056: type 70 (C_ELEMENT), str 119 [goo], contents 0, next 0, prev 55
---- 6: 59
+--- 5: 59
     000059: type 73 (C_NOT), str 123 [!], contents 60, next 0, prev 0
         000060: type 70 (C_ELEMENT), str 125 [seven], contents 61, next 68, prev 0
             000061: type 75 (C_PREDICATE), str 0 [], contents 63, next 0, prev 0
@@ -1712,10 +1463,10 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
                     000072: type 74 (C_PATH), str 0 [], contents 70, next 73, prev 0
                         000070: type 70 (C_ELEMENT), str 148 [z], contents 0, next 0, prev 0
                     000073: type 53 (T_NUMBER), str 153 [4], contents 0, next 0, prev 72
---- 7: 78
+--- 6: 78
     000078: type 74 (C_PATH), str 0 [], contents 76, next 0, prev 0
         000076: type 70 (C_ELEMENT), str 159 [fish], contents 0, next 0, prev 0
---- 8: 131
+--- 7: 131
     000131: type 74 (C_PATH), str 0 [], contents 79, next 0, prev 0
         000079: type 70 (C_ELEMENT), str 164 [some], contents 80, next 101, prev 0
             000080: type 75 (C_PREDICATE), str 0 [], contents 82, next 0, prev 0
@@ -1763,31 +1514,10 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
                             000124: type 70 (C_ELEMENT), str 272 [y], contents 0, next 0, prev 0
                         000129: type 74 (C_PATH), str 0 [], contents 127, next 0, prev 126
                             000127: type 70 (C_ELEMENT), str 277 [z], contents 0, next 0, prev 0
---- 9: 144
-    000144: type 74 (C_PATH), str 0 [], contents 132, next 0, prev 0
-        000132: type 70 (C_ELEMENT), str 281 [item], contents 133, next 0, prev 0
-            000133: type 75 (C_PREDICATE), str 0 [], contents 139, next 0, prev 0
-                000139: type 14 (L_EQUALS), str 296 [=], contents 140, next 0, prev 0
-                    000140: type 74 (C_PATH), str 0 [], contents 134, next 141, prev 0
-                        000134: type 70 (C_ELEMENT), str 288 [a], contents 135, next 0, prev 0
-                            000135: type 75 (C_PREDICATE), str 0 [], contents 138, next 0, prev 0
-                                000138: type 74 (C_PATH), str 0 [], contents 136, next 0, prev 0
-                                    000136: type 70 (C_ELEMENT), str 292 [b], contents 0, next 0, prev 0
-                    000141: type 53 (T_NUMBER), str 298 [1], contents 0, next 0, prev 140
---- 10: 155
-    000155: type 74 (C_PATH), str 0 [], contents 145, next 0, prev 0
-        000145: type 70 (C_ELEMENT), str 302 [item], contents 146, next 0, prev 0
-            000146: type 75 (C_PREDICATE), str 0 [], contents 150, next 0, prev 0
-                000150: type 14 (L_EQUALS), str 315 [=], contents 151, next 0, prev 0
-                    000151: type 74 (C_PATH), str 0 [], contents 147, next 152, prev 0
-                        000147: type 70 (C_ELEMENT), str 309 [a], contents 0, next 149, prev 0
-                        000149: type 70 (C_ELEMENT), str 313 [b], contents 0, next 0, prev 147
-                    000152: type 53 (T_NUMBER), str 317 [1], contents 0, next 0, prev 151
 main: status: zero
 main: input '?five/@foo'
 adding filter: 'five/@foo'
 added filter: 0
-xpath_01: test: filter expression feature is unsupported: descendant child (e.g. 'one//two')
 xpath_01: test: filter expression feature is unsupported: plus sign ('+')
 --- 0: 14
     000014: type 74 (C_PATH), str 0 [], contents 1, next 0, prev 0
@@ -1830,12 +1560,7 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
 --- 4: 51
     000051: type 73 (C_NOT), str 106 [!], contents 52, next 0, prev 0
         000052: type 70 (C_ELEMENT), str 108 [six], contents 0, next 0, prev 0
---- 5: 58
-    000058: type 74 (C_PATH), str 0 [], contents 54, next 0, prev 0
-        000054: type 70 (C_ELEMENT), str 112 [foo], contents 0, next 55, prev 0
-        000055: type 69 (C_DESCENDANT), str 116 [//], contents 0, next 56, prev 54
-        000056: type 70 (C_ELEMENT), str 119 [goo], contents 0, next 0, prev 55
---- 6: 59
+--- 5: 59
     000059: type 73 (C_NOT), str 123 [!], contents 60, next 0, prev 0
         000060: type 70 (C_ELEMENT), str 125 [seven], contents 61, next 68, prev 0
             000061: type 75 (C_PREDICATE), str 0 [], contents 63, next 0, prev 0
@@ -1849,10 +1574,10 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
                     000072: type 74 (C_PATH), str 0 [], contents 70, next 73, prev 0
                         000070: type 70 (C_ELEMENT), str 148 [z], contents 0, next 0, prev 0
                     000073: type 53 (T_NUMBER), str 153 [4], contents 0, next 0, prev 72
---- 7: 78
+--- 6: 78
     000078: type 74 (C_PATH), str 0 [], contents 76, next 0, prev 0
         000076: type 70 (C_ELEMENT), str 159 [fish], contents 0, next 0, prev 0
---- 8: 131
+--- 7: 131
     000131: type 74 (C_PATH), str 0 [], contents 79, next 0, prev 0
         000079: type 70 (C_ELEMENT), str 164 [some], contents 80, next 101, prev 0
             000080: type 75 (C_PREDICATE), str 0 [], contents 82, next 0, prev 0
@@ -1900,27 +1625,7 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
                             000124: type 70 (C_ELEMENT), str 272 [y], contents 0, next 0, prev 0
                         000129: type 74 (C_PATH), str 0 [], contents 127, next 0, prev 126
                             000127: type 70 (C_ELEMENT), str 277 [z], contents 0, next 0, prev 0
---- 9: 144
-    000144: type 74 (C_PATH), str 0 [], contents 132, next 0, prev 0
-        000132: type 70 (C_ELEMENT), str 281 [item], contents 133, next 0, prev 0
-            000133: type 75 (C_PREDICATE), str 0 [], contents 139, next 0, prev 0
-                000139: type 14 (L_EQUALS), str 296 [=], contents 140, next 0, prev 0
-                    000140: type 74 (C_PATH), str 0 [], contents 134, next 141, prev 0
-                        000134: type 70 (C_ELEMENT), str 288 [a], contents 135, next 0, prev 0
-                            000135: type 75 (C_PREDICATE), str 0 [], contents 138, next 0, prev 0
-                                000138: type 74 (C_PATH), str 0 [], contents 136, next 0, prev 0
-                                    000136: type 70 (C_ELEMENT), str 292 [b], contents 0, next 0, prev 0
-                    000141: type 53 (T_NUMBER), str 298 [1], contents 0, next 0, prev 140
---- 10: 155
-    000155: type 74 (C_PATH), str 0 [], contents 145, next 0, prev 0
-        000145: type 70 (C_ELEMENT), str 302 [item], contents 146, next 0, prev 0
-            000146: type 75 (C_PREDICATE), str 0 [], contents 150, next 0, prev 0
-                000150: type 14 (L_EQUALS), str 315 [=], contents 151, next 0, prev 0
-                    000151: type 74 (C_PATH), str 0 [], contents 147, next 152, prev 0
-                        000147: type 70 (C_ELEMENT), str 309 [a], contents 0, next 149, prev 0
-                        000149: type 70 (C_ELEMENT), str 313 [b], contents 0, next 0, prev 147
-                    000152: type 53 (T_NUMBER), str 317 [1], contents 0, next 0, prev 151
---- 11: 199
+--- 8: 199
     000199: type 74 (C_PATH), str 0 [], contents 194, next 0, prev 0
         000194: type 70 (C_ELEMENT), str 414 [five], contents 0, next 197, prev 0
         000197: type 68 (C_ATTRIBUTE), str 423 [foo], contents 0, next 0, prev 194
@@ -1930,7 +1635,6 @@ adding filter: 'six@miss'
 xpath_01: filter expression error: unexpected input: attribute axis ('@'); expected open bracket ('['), slash ('/') or union operator ('|')
 xpath_01: could not add the requested filter
 added filter: -1
-xpath_01: test: filter expression feature is unsupported: descendant child (e.g. 'one//two')
 xpath_01: test: filter expression feature is unsupported: plus sign ('+')
 --- 0: 14
     000014: type 74 (C_PATH), str 0 [], contents 1, next 0, prev 0
@@ -1973,12 +1677,7 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
 --- 4: 51
     000051: type 73 (C_NOT), str 106 [!], contents 52, next 0, prev 0
         000052: type 70 (C_ELEMENT), str 108 [six], contents 0, next 0, prev 0
---- 5: 58
-    000058: type 74 (C_PATH), str 0 [], contents 54, next 0, prev 0
-        000054: type 70 (C_ELEMENT), str 112 [foo], contents 0, next 55, prev 0
-        000055: type 69 (C_DESCENDANT), str 116 [//], contents 0, next 56, prev 54
-        000056: type 70 (C_ELEMENT), str 119 [goo], contents 0, next 0, prev 55
---- 6: 59
+--- 5: 59
     000059: type 73 (C_NOT), str 123 [!], contents 60, next 0, prev 0
         000060: type 70 (C_ELEMENT), str 125 [seven], contents 61, next 68, prev 0
             000061: type 75 (C_PREDICATE), str 0 [], contents 63, next 0, prev 0
@@ -1992,10 +1691,10 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
                     000072: type 74 (C_PATH), str 0 [], contents 70, next 73, prev 0
                         000070: type 70 (C_ELEMENT), str 148 [z], contents 0, next 0, prev 0
                     000073: type 53 (T_NUMBER), str 153 [4], contents 0, next 0, prev 72
---- 7: 78
+--- 6: 78
     000078: type 74 (C_PATH), str 0 [], contents 76, next 0, prev 0
         000076: type 70 (C_ELEMENT), str 159 [fish], contents 0, next 0, prev 0
---- 8: 131
+--- 7: 131
     000131: type 74 (C_PATH), str 0 [], contents 79, next 0, prev 0
         000079: type 70 (C_ELEMENT), str 164 [some], contents 80, next 101, prev 0
             000080: type 75 (C_PREDICATE), str 0 [], contents 82, next 0, prev 0
@@ -2043,27 +1742,7 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
                             000124: type 70 (C_ELEMENT), str 272 [y], contents 0, next 0, prev 0
                         000129: type 74 (C_PATH), str 0 [], contents 127, next 0, prev 126
                             000127: type 70 (C_ELEMENT), str 277 [z], contents 0, next 0, prev 0
---- 9: 144
-    000144: type 74 (C_PATH), str 0 [], contents 132, next 0, prev 0
-        000132: type 70 (C_ELEMENT), str 281 [item], contents 133, next 0, prev 0
-            000133: type 75 (C_PREDICATE), str 0 [], contents 139, next 0, prev 0
-                000139: type 14 (L_EQUALS), str 296 [=], contents 140, next 0, prev 0
-                    000140: type 74 (C_PATH), str 0 [], contents 134, next 141, prev 0
-                        000134: type 70 (C_ELEMENT), str 288 [a], contents 135, next 0, prev 0
-                            000135: type 75 (C_PREDICATE), str 0 [], contents 138, next 0, prev 0
-                                000138: type 74 (C_PATH), str 0 [], contents 136, next 0, prev 0
-                                    000136: type 70 (C_ELEMENT), str 292 [b], contents 0, next 0, prev 0
-                    000141: type 53 (T_NUMBER), str 298 [1], contents 0, next 0, prev 140
---- 10: 155
-    000155: type 74 (C_PATH), str 0 [], contents 145, next 0, prev 0
-        000145: type 70 (C_ELEMENT), str 302 [item], contents 146, next 0, prev 0
-            000146: type 75 (C_PREDICATE), str 0 [], contents 150, next 0, prev 0
-                000150: type 14 (L_EQUALS), str 315 [=], contents 151, next 0, prev 0
-                    000151: type 74 (C_PATH), str 0 [], contents 147, next 152, prev 0
-                        000147: type 70 (C_ELEMENT), str 309 [a], contents 0, next 149, prev 0
-                        000149: type 70 (C_ELEMENT), str 313 [b], contents 0, next 0, prev 147
-                    000152: type 53 (T_NUMBER), str 317 [1], contents 0, next 0, prev 151
---- 11: 199
+--- 8: 199
     000199: type 74 (C_PATH), str 0 [], contents 194, next 0, prev 0
         000194: type 70 (C_ELEMENT), str 414 [five], contents 0, next 197, prev 0
         000197: type 68 (C_ATTRIBUTE), str 423 [foo], contents 0, next 0, prev 194
@@ -2073,7 +1752,6 @@ adding filter: 'seven[starts-with(")]'
 xpath_01: filter expression error: missing close quote (") for string
 xpath_01: could not add the requested filter
 added filter: -1
-xpath_01: test: filter expression feature is unsupported: descendant child (e.g. 'one//two')
 xpath_01: test: filter expression feature is unsupported: plus sign ('+')
 --- 0: 14
     000014: type 74 (C_PATH), str 0 [], contents 1, next 0, prev 0
@@ -2116,12 +1794,7 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
 --- 4: 51
     000051: type 73 (C_NOT), str 106 [!], contents 52, next 0, prev 0
         000052: type 70 (C_ELEMENT), str 108 [six], contents 0, next 0, prev 0
---- 5: 58
-    000058: type 74 (C_PATH), str 0 [], contents 54, next 0, prev 0
-        000054: type 70 (C_ELEMENT), str 112 [foo], contents 0, next 55, prev 0
-        000055: type 69 (C_DESCENDANT), str 116 [//], contents 0, next 56, prev 54
-        000056: type 70 (C_ELEMENT), str 119 [goo], contents 0, next 0, prev 55
---- 6: 59
+--- 5: 59
     000059: type 73 (C_NOT), str 123 [!], contents 60, next 0, prev 0
         000060: type 70 (C_ELEMENT), str 125 [seven], contents 61, next 68, prev 0
             000061: type 75 (C_PREDICATE), str 0 [], contents 63, next 0, prev 0
@@ -2135,10 +1808,10 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
                     000072: type 74 (C_PATH), str 0 [], contents 70, next 73, prev 0
                         000070: type 70 (C_ELEMENT), str 148 [z], contents 0, next 0, prev 0
                     000073: type 53 (T_NUMBER), str 153 [4], contents 0, next 0, prev 72
---- 7: 78
+--- 6: 78
     000078: type 74 (C_PATH), str 0 [], contents 76, next 0, prev 0
         000076: type 70 (C_ELEMENT), str 159 [fish], contents 0, next 0, prev 0
---- 8: 131
+--- 7: 131
     000131: type 74 (C_PATH), str 0 [], contents 79, next 0, prev 0
         000079: type 70 (C_ELEMENT), str 164 [some], contents 80, next 101, prev 0
             000080: type 75 (C_PREDICATE), str 0 [], contents 82, next 0, prev 0
@@ -2186,27 +1859,7 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
                             000124: type 70 (C_ELEMENT), str 272 [y], contents 0, next 0, prev 0
                         000129: type 74 (C_PATH), str 0 [], contents 127, next 0, prev 126
                             000127: type 70 (C_ELEMENT), str 277 [z], contents 0, next 0, prev 0
---- 9: 144
-    000144: type 74 (C_PATH), str 0 [], contents 132, next 0, prev 0
-        000132: type 70 (C_ELEMENT), str 281 [item], contents 133, next 0, prev 0
-            000133: type 75 (C_PREDICATE), str 0 [], contents 139, next 0, prev 0
-                000139: type 14 (L_EQUALS), str 296 [=], contents 140, next 0, prev 0
-                    000140: type 74 (C_PATH), str 0 [], contents 134, next 141, prev 0
-                        000134: type 70 (C_ELEMENT), str 288 [a], contents 135, next 0, prev 0
-                            000135: type 75 (C_PREDICATE), str 0 [], contents 138, next 0, prev 0
-                                000138: type 74 (C_PATH), str 0 [], contents 136, next 0, prev 0
-                                    000136: type 70 (C_ELEMENT), str 292 [b], contents 0, next 0, prev 0
-                    000141: type 53 (T_NUMBER), str 298 [1], contents 0, next 0, prev 140
---- 10: 155
-    000155: type 74 (C_PATH), str 0 [], contents 145, next 0, prev 0
-        000145: type 70 (C_ELEMENT), str 302 [item], contents 146, next 0, prev 0
-            000146: type 75 (C_PREDICATE), str 0 [], contents 150, next 0, prev 0
-                000150: type 14 (L_EQUALS), str 315 [=], contents 151, next 0, prev 0
-                    000151: type 74 (C_PATH), str 0 [], contents 147, next 152, prev 0
-                        000147: type 70 (C_ELEMENT), str 309 [a], contents 0, next 149, prev 0
-                        000149: type 70 (C_ELEMENT), str 313 [b], contents 0, next 0, prev 147
-                    000152: type 53 (T_NUMBER), str 317 [1], contents 0, next 0, prev 151
---- 11: 199
+--- 8: 199
     000199: type 74 (C_PATH), str 0 [], contents 194, next 0, prev 0
         000194: type 70 (C_ELEMENT), str 414 [five], contents 0, next 197, prev 0
         000197: type 68 (C_ATTRIBUTE), str 423 [foo], contents 0, next 0, prev 194
@@ -2216,7 +1869,6 @@ adding filter: 'eight[5+4+6+2 == ]'
 xpath_01: filter expression error: unexpected input: close bracket (']'); expected attribute axis ('@'), minus sign ('-'), not sign ('!'), open parentheses ('('), slash ('/'), asterisk ('*'), etc.
 xpath_01: could not add the requested filter
 added filter: -1
-xpath_01: test: filter expression feature is unsupported: descendant child (e.g. 'one//two')
 xpath_01: test: filter expression feature is unsupported: plus sign ('+')
 --- 0: 14
     000014: type 74 (C_PATH), str 0 [], contents 1, next 0, prev 0
@@ -2259,12 +1911,7 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
 --- 4: 51
     000051: type 73 (C_NOT), str 106 [!], contents 52, next 0, prev 0
         000052: type 70 (C_ELEMENT), str 108 [six], contents 0, next 0, prev 0
---- 5: 58
-    000058: type 74 (C_PATH), str 0 [], contents 54, next 0, prev 0
-        000054: type 70 (C_ELEMENT), str 112 [foo], contents 0, next 55, prev 0
-        000055: type 69 (C_DESCENDANT), str 116 [//], contents 0, next 56, prev 54
-        000056: type 70 (C_ELEMENT), str 119 [goo], contents 0, next 0, prev 55
---- 6: 59
+--- 5: 59
     000059: type 73 (C_NOT), str 123 [!], contents 60, next 0, prev 0
         000060: type 70 (C_ELEMENT), str 125 [seven], contents 61, next 68, prev 0
             000061: type 75 (C_PREDICATE), str 0 [], contents 63, next 0, prev 0
@@ -2278,10 +1925,10 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
                     000072: type 74 (C_PATH), str 0 [], contents 70, next 73, prev 0
                         000070: type 70 (C_ELEMENT), str 148 [z], contents 0, next 0, prev 0
                     000073: type 53 (T_NUMBER), str 153 [4], contents 0, next 0, prev 72
---- 7: 78
+--- 6: 78
     000078: type 74 (C_PATH), str 0 [], contents 76, next 0, prev 0
         000076: type 70 (C_ELEMENT), str 159 [fish], contents 0, next 0, prev 0
---- 8: 131
+--- 7: 131
     000131: type 74 (C_PATH), str 0 [], contents 79, next 0, prev 0
         000079: type 70 (C_ELEMENT), str 164 [some], contents 80, next 101, prev 0
             000080: type 75 (C_PREDICATE), str 0 [], contents 82, next 0, prev 0
@@ -2329,27 +1976,7 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
                             000124: type 70 (C_ELEMENT), str 272 [y], contents 0, next 0, prev 0
                         000129: type 74 (C_PATH), str 0 [], contents 127, next 0, prev 126
                             000127: type 70 (C_ELEMENT), str 277 [z], contents 0, next 0, prev 0
---- 9: 144
-    000144: type 74 (C_PATH), str 0 [], contents 132, next 0, prev 0
-        000132: type 70 (C_ELEMENT), str 281 [item], contents 133, next 0, prev 0
-            000133: type 75 (C_PREDICATE), str 0 [], contents 139, next 0, prev 0
-                000139: type 14 (L_EQUALS), str 296 [=], contents 140, next 0, prev 0
-                    000140: type 74 (C_PATH), str 0 [], contents 134, next 141, prev 0
-                        000134: type 70 (C_ELEMENT), str 288 [a], contents 135, next 0, prev 0
-                            000135: type 75 (C_PREDICATE), str 0 [], contents 138, next 0, prev 0
-                                000138: type 74 (C_PATH), str 0 [], contents 136, next 0, prev 0
-                                    000136: type 70 (C_ELEMENT), str 292 [b], contents 0, next 0, prev 0
-                    000141: type 53 (T_NUMBER), str 298 [1], contents 0, next 0, prev 140
---- 10: 155
-    000155: type 74 (C_PATH), str 0 [], contents 145, next 0, prev 0
-        000145: type 70 (C_ELEMENT), str 302 [item], contents 146, next 0, prev 0
-            000146: type 75 (C_PREDICATE), str 0 [], contents 150, next 0, prev 0
-                000150: type 14 (L_EQUALS), str 315 [=], contents 151, next 0, prev 0
-                    000151: type 74 (C_PATH), str 0 [], contents 147, next 152, prev 0
-                        000147: type 70 (C_ELEMENT), str 309 [a], contents 0, next 149, prev 0
-                        000149: type 70 (C_ELEMENT), str 313 [b], contents 0, next 0, prev 147
-                    000152: type 53 (T_NUMBER), str 317 [1], contents 0, next 0, prev 151
---- 11: 199
+--- 8: 199
     000199: type 74 (C_PATH), str 0 [], contents 194, next 0, prev 0
         000194: type 70 (C_ELEMENT), str 414 [five], contents 0, next 197, prev 0
         000197: type 68 (C_ATTRIBUTE), str 423 [foo], contents 0, next 0, prev 194
@@ -2359,7 +1986,6 @@ adding filter: 'nine["two" == @"two"]'
 xpath_01: filter expression error: unexpected input: quoted string; expected asterisk ('*') or bare word string
 xpath_01: could not add the requested filter
 added filter: -1
-xpath_01: test: filter expression feature is unsupported: descendant child (e.g. 'one//two')
 xpath_01: test: filter expression feature is unsupported: plus sign ('+')
 --- 0: 14
     000014: type 74 (C_PATH), str 0 [], contents 1, next 0, prev 0
@@ -2402,12 +2028,7 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
 --- 4: 51
     000051: type 73 (C_NOT), str 106 [!], contents 52, next 0, prev 0
         000052: type 70 (C_ELEMENT), str 108 [six], contents 0, next 0, prev 0
---- 5: 58
-    000058: type 74 (C_PATH), str 0 [], contents 54, next 0, prev 0
-        000054: type 70 (C_ELEMENT), str 112 [foo], contents 0, next 55, prev 0
-        000055: type 69 (C_DESCENDANT), str 116 [//], contents 0, next 56, prev 54
-        000056: type 70 (C_ELEMENT), str 119 [goo], contents 0, next 0, prev 55
---- 6: 59
+--- 5: 59
     000059: type 73 (C_NOT), str 123 [!], contents 60, next 0, prev 0
         000060: type 70 (C_ELEMENT), str 125 [seven], contents 61, next 68, prev 0
             000061: type 75 (C_PREDICATE), str 0 [], contents 63, next 0, prev 0
@@ -2421,10 +2042,10 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
                     000072: type 74 (C_PATH), str 0 [], contents 70, next 73, prev 0
                         000070: type 70 (C_ELEMENT), str 148 [z], contents 0, next 0, prev 0
                     000073: type 53 (T_NUMBER), str 153 [4], contents 0, next 0, prev 72
---- 7: 78
+--- 6: 78
     000078: type 74 (C_PATH), str 0 [], contents 76, next 0, prev 0
         000076: type 70 (C_ELEMENT), str 159 [fish], contents 0, next 0, prev 0
---- 8: 131
+--- 7: 131
     000131: type 74 (C_PATH), str 0 [], contents 79, next 0, prev 0
         000079: type 70 (C_ELEMENT), str 164 [some], contents 80, next 101, prev 0
             000080: type 75 (C_PREDICATE), str 0 [], contents 82, next 0, prev 0
@@ -2472,27 +2093,7 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
                             000124: type 70 (C_ELEMENT), str 272 [y], contents 0, next 0, prev 0
                         000129: type 74 (C_PATH), str 0 [], contents 127, next 0, prev 126
                             000127: type 70 (C_ELEMENT), str 277 [z], contents 0, next 0, prev 0
---- 9: 144
-    000144: type 74 (C_PATH), str 0 [], contents 132, next 0, prev 0
-        000132: type 70 (C_ELEMENT), str 281 [item], contents 133, next 0, prev 0
-            000133: type 75 (C_PREDICATE), str 0 [], contents 139, next 0, prev 0
-                000139: type 14 (L_EQUALS), str 296 [=], contents 140, next 0, prev 0
-                    000140: type 74 (C_PATH), str 0 [], contents 134, next 141, prev 0
-                        000134: type 70 (C_ELEMENT), str 288 [a], contents 135, next 0, prev 0
-                            000135: type 75 (C_PREDICATE), str 0 [], contents 138, next 0, prev 0
-                                000138: type 74 (C_PATH), str 0 [], contents 136, next 0, prev 0
-                                    000136: type 70 (C_ELEMENT), str 292 [b], contents 0, next 0, prev 0
-                    000141: type 53 (T_NUMBER), str 298 [1], contents 0, next 0, prev 140
---- 10: 155
-    000155: type 74 (C_PATH), str 0 [], contents 145, next 0, prev 0
-        000145: type 70 (C_ELEMENT), str 302 [item], contents 146, next 0, prev 0
-            000146: type 75 (C_PREDICATE), str 0 [], contents 150, next 0, prev 0
-                000150: type 14 (L_EQUALS), str 315 [=], contents 151, next 0, prev 0
-                    000151: type 74 (C_PATH), str 0 [], contents 147, next 152, prev 0
-                        000147: type 70 (C_ELEMENT), str 309 [a], contents 0, next 149, prev 0
-                        000149: type 70 (C_ELEMENT), str 313 [b], contents 0, next 0, prev 147
-                    000152: type 53 (T_NUMBER), str 317 [1], contents 0, next 0, prev 151
---- 11: 199
+--- 8: 199
     000199: type 74 (C_PATH), str 0 [], contents 194, next 0, prev 0
         000194: type 70 (C_ELEMENT), str 414 [five], contents 0, next 197, prev 0
         000197: type 68 (C_ATTRIBUTE), str 423 [foo], contents 0, next 0, prev 194
@@ -2500,7 +2101,6 @@ main: status: zero
 main: input '?ten[@foo/@goo]'
 adding filter: 'ten[@foo/@goo]'
 added filter: 0
-xpath_01: test: filter expression feature is unsupported: descendant child (e.g. 'one//two')
 xpath_01: test: filter expression feature is unsupported: plus sign ('+')
 --- 0: 14
     000014: type 74 (C_PATH), str 0 [], contents 1, next 0, prev 0
@@ -2543,12 +2143,7 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
 --- 4: 51
     000051: type 73 (C_NOT), str 106 [!], contents 52, next 0, prev 0
         000052: type 70 (C_ELEMENT), str 108 [six], contents 0, next 0, prev 0
---- 5: 58
-    000058: type 74 (C_PATH), str 0 [], contents 54, next 0, prev 0
-        000054: type 70 (C_ELEMENT), str 112 [foo], contents 0, next 55, prev 0
-        000055: type 69 (C_DESCENDANT), str 116 [//], contents 0, next 56, prev 54
-        000056: type 70 (C_ELEMENT), str 119 [goo], contents 0, next 0, prev 55
---- 6: 59
+--- 5: 59
     000059: type 73 (C_NOT), str 123 [!], contents 60, next 0, prev 0
         000060: type 70 (C_ELEMENT), str 125 [seven], contents 61, next 68, prev 0
             000061: type 75 (C_PREDICATE), str 0 [], contents 63, next 0, prev 0
@@ -2562,10 +2157,10 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
                     000072: type 74 (C_PATH), str 0 [], contents 70, next 73, prev 0
                         000070: type 70 (C_ELEMENT), str 148 [z], contents 0, next 0, prev 0
                     000073: type 53 (T_NUMBER), str 153 [4], contents 0, next 0, prev 72
---- 7: 78
+--- 6: 78
     000078: type 74 (C_PATH), str 0 [], contents 76, next 0, prev 0
         000076: type 70 (C_ELEMENT), str 159 [fish], contents 0, next 0, prev 0
---- 8: 131
+--- 7: 131
     000131: type 74 (C_PATH), str 0 [], contents 79, next 0, prev 0
         000079: type 70 (C_ELEMENT), str 164 [some], contents 80, next 101, prev 0
             000080: type 75 (C_PREDICATE), str 0 [], contents 82, next 0, prev 0
@@ -2613,31 +2208,11 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
                             000124: type 70 (C_ELEMENT), str 272 [y], contents 0, next 0, prev 0
                         000129: type 74 (C_PATH), str 0 [], contents 127, next 0, prev 126
                             000127: type 70 (C_ELEMENT), str 277 [z], contents 0, next 0, prev 0
---- 9: 144
-    000144: type 74 (C_PATH), str 0 [], contents 132, next 0, prev 0
-        000132: type 70 (C_ELEMENT), str 281 [item], contents 133, next 0, prev 0
-            000133: type 75 (C_PREDICATE), str 0 [], contents 139, next 0, prev 0
-                000139: type 14 (L_EQUALS), str 296 [=], contents 140, next 0, prev 0
-                    000140: type 74 (C_PATH), str 0 [], contents 134, next 141, prev 0
-                        000134: type 70 (C_ELEMENT), str 288 [a], contents 135, next 0, prev 0
-                            000135: type 75 (C_PREDICATE), str 0 [], contents 138, next 0, prev 0
-                                000138: type 74 (C_PATH), str 0 [], contents 136, next 0, prev 0
-                                    000136: type 70 (C_ELEMENT), str 292 [b], contents 0, next 0, prev 0
-                    000141: type 53 (T_NUMBER), str 298 [1], contents 0, next 0, prev 140
---- 10: 155
-    000155: type 74 (C_PATH), str 0 [], contents 145, next 0, prev 0
-        000145: type 70 (C_ELEMENT), str 302 [item], contents 146, next 0, prev 0
-            000146: type 75 (C_PREDICATE), str 0 [], contents 150, next 0, prev 0
-                000150: type 14 (L_EQUALS), str 315 [=], contents 151, next 0, prev 0
-                    000151: type 74 (C_PATH), str 0 [], contents 147, next 152, prev 0
-                        000147: type 70 (C_ELEMENT), str 309 [a], contents 0, next 149, prev 0
-                        000149: type 70 (C_ELEMENT), str 313 [b], contents 0, next 0, prev 147
-                    000152: type 53 (T_NUMBER), str 317 [1], contents 0, next 0, prev 151
---- 11: 199
+--- 8: 199
     000199: type 74 (C_PATH), str 0 [], contents 194, next 0, prev 0
         000194: type 70 (C_ELEMENT), str 414 [five], contents 0, next 197, prev 0
         000197: type 68 (C_ATTRIBUTE), str 423 [foo], contents 0, next 0, prev 194
---- 12: 234
+--- 9: 234
     000234: type 74 (C_PATH), str 0 [], contents 224, next 0, prev 0
         000224: type 70 (C_ELEMENT), str 505 [ten], contents 225, next 0, prev 0
             000225: type 75 (C_PREDICATE), str 0 [], contents 232, next 0, prev 0
@@ -2651,7 +2226,6 @@ adding filter: 'item[number("the")]''
 xpath_01: filter expression error: missing close quote (') for string
 xpath_01: could not add the requested filter
 added filter: -1
-xpath_01: test: filter expression feature is unsupported: descendant child (e.g. 'one//two')
 xpath_01: test: filter expression feature is unsupported: plus sign ('+')
 --- 0: 14
     000014: type 74 (C_PATH), str 0 [], contents 1, next 0, prev 0
@@ -2694,12 +2268,7 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
 --- 4: 51
     000051: type 73 (C_NOT), str 106 [!], contents 52, next 0, prev 0
         000052: type 70 (C_ELEMENT), str 108 [six], contents 0, next 0, prev 0
---- 5: 58
-    000058: type 74 (C_PATH), str 0 [], contents 54, next 0, prev 0
-        000054: type 70 (C_ELEMENT), str 112 [foo], contents 0, next 55, prev 0
-        000055: type 69 (C_DESCENDANT), str 116 [//], contents 0, next 56, prev 54
-        000056: type 70 (C_ELEMENT), str 119 [goo], contents 0, next 0, prev 55
---- 6: 59
+--- 5: 59
     000059: type 73 (C_NOT), str 123 [!], contents 60, next 0, prev 0
         000060: type 70 (C_ELEMENT), str 125 [seven], contents 61, next 68, prev 0
             000061: type 75 (C_PREDICATE), str 0 [], contents 63, next 0, prev 0
@@ -2713,10 +2282,10 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
                     000072: type 74 (C_PATH), str 0 [], contents 70, next 73, prev 0
                         000070: type 70 (C_ELEMENT), str 148 [z], contents 0, next 0, prev 0
                     000073: type 53 (T_NUMBER), str 153 [4], contents 0, next 0, prev 72
---- 7: 78
+--- 6: 78
     000078: type 74 (C_PATH), str 0 [], contents 76, next 0, prev 0
         000076: type 70 (C_ELEMENT), str 159 [fish], contents 0, next 0, prev 0
---- 8: 131
+--- 7: 131
     000131: type 74 (C_PATH), str 0 [], contents 79, next 0, prev 0
         000079: type 70 (C_ELEMENT), str 164 [some], contents 80, next 101, prev 0
             000080: type 75 (C_PREDICATE), str 0 [], contents 82, next 0, prev 0
@@ -2764,31 +2333,11 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
                             000124: type 70 (C_ELEMENT), str 272 [y], contents 0, next 0, prev 0
                         000129: type 74 (C_PATH), str 0 [], contents 127, next 0, prev 126
                             000127: type 70 (C_ELEMENT), str 277 [z], contents 0, next 0, prev 0
---- 9: 144
-    000144: type 74 (C_PATH), str 0 [], contents 132, next 0, prev 0
-        000132: type 70 (C_ELEMENT), str 281 [item], contents 133, next 0, prev 0
-            000133: type 75 (C_PREDICATE), str 0 [], contents 139, next 0, prev 0
-                000139: type 14 (L_EQUALS), str 296 [=], contents 140, next 0, prev 0
-                    000140: type 74 (C_PATH), str 0 [], contents 134, next 141, prev 0
-                        000134: type 70 (C_ELEMENT), str 288 [a], contents 135, next 0, prev 0
-                            000135: type 75 (C_PREDICATE), str 0 [], contents 138, next 0, prev 0
-                                000138: type 74 (C_PATH), str 0 [], contents 136, next 0, prev 0
-                                    000136: type 70 (C_ELEMENT), str 292 [b], contents 0, next 0, prev 0
-                    000141: type 53 (T_NUMBER), str 298 [1], contents 0, next 0, prev 140
---- 10: 155
-    000155: type 74 (C_PATH), str 0 [], contents 145, next 0, prev 0
-        000145: type 70 (C_ELEMENT), str 302 [item], contents 146, next 0, prev 0
-            000146: type 75 (C_PREDICATE), str 0 [], contents 150, next 0, prev 0
-                000150: type 14 (L_EQUALS), str 315 [=], contents 151, next 0, prev 0
-                    000151: type 74 (C_PATH), str 0 [], contents 147, next 152, prev 0
-                        000147: type 70 (C_ELEMENT), str 309 [a], contents 0, next 149, prev 0
-                        000149: type 70 (C_ELEMENT), str 313 [b], contents 0, next 0, prev 147
-                    000152: type 53 (T_NUMBER), str 317 [1], contents 0, next 0, prev 151
---- 11: 199
+--- 8: 199
     000199: type 74 (C_PATH), str 0 [], contents 194, next 0, prev 0
         000194: type 70 (C_ELEMENT), str 414 [five], contents 0, next 197, prev 0
         000197: type 68 (C_ATTRIBUTE), str 423 [foo], contents 0, next 0, prev 194
---- 12: 234
+--- 9: 234
     000234: type 74 (C_PATH), str 0 [], contents 224, next 0, prev 0
         000224: type 70 (C_ELEMENT), str 505 [ten], contents 225, next 0, prev 0
             000225: type 75 (C_PREDICATE), str 0 [], contents 232, next 0, prev 0
@@ -2801,7 +2350,6 @@ adding filter: 'item[number('
 xpath_01: filter expression error: unexpected input: end of expression; expected attribute axis ('@'), minus sign ('-'), not sign ('!'), open parentheses ('('), slash ('/'), asterisk ('*'), etc.
 xpath_01: could not add the requested filter
 added filter: -1
-xpath_01: test: filter expression feature is unsupported: descendant child (e.g. 'one//two')
 xpath_01: test: filter expression feature is unsupported: plus sign ('+')
 --- 0: 14
     000014: type 74 (C_PATH), str 0 [], contents 1, next 0, prev 0
@@ -2844,12 +2392,7 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
 --- 4: 51
     000051: type 73 (C_NOT), str 106 [!], contents 52, next 0, prev 0
         000052: type 70 (C_ELEMENT), str 108 [six], contents 0, next 0, prev 0
---- 5: 58
-    000058: type 74 (C_PATH), str 0 [], contents 54, next 0, prev 0
-        000054: type 70 (C_ELEMENT), str 112 [foo], contents 0, next 55, prev 0
-        000055: type 69 (C_DESCENDANT), str 116 [//], contents 0, next 56, prev 54
-        000056: type 70 (C_ELEMENT), str 119 [goo], contents 0, next 0, prev 55
---- 6: 59
+--- 5: 59
     000059: type 73 (C_NOT), str 123 [!], contents 60, next 0, prev 0
         000060: type 70 (C_ELEMENT), str 125 [seven], contents 61, next 68, prev 0
             000061: type 75 (C_PREDICATE), str 0 [], contents 63, next 0, prev 0
@@ -2863,10 +2406,10 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
                     000072: type 74 (C_PATH), str 0 [], contents 70, next 73, prev 0
                         000070: type 70 (C_ELEMENT), str 148 [z], contents 0, next 0, prev 0
                     000073: type 53 (T_NUMBER), str 153 [4], contents 0, next 0, prev 72
---- 7: 78
+--- 6: 78
     000078: type 74 (C_PATH), str 0 [], contents 76, next 0, prev 0
         000076: type 70 (C_ELEMENT), str 159 [fish], contents 0, next 0, prev 0
---- 8: 131
+--- 7: 131
     000131: type 74 (C_PATH), str 0 [], contents 79, next 0, prev 0
         000079: type 70 (C_ELEMENT), str 164 [some], contents 80, next 101, prev 0
             000080: type 75 (C_PREDICATE), str 0 [], contents 82, next 0, prev 0
@@ -2914,31 +2457,11 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
                             000124: type 70 (C_ELEMENT), str 272 [y], contents 0, next 0, prev 0
                         000129: type 74 (C_PATH), str 0 [], contents 127, next 0, prev 126
                             000127: type 70 (C_ELEMENT), str 277 [z], contents 0, next 0, prev 0
---- 9: 144
-    000144: type 74 (C_PATH), str 0 [], contents 132, next 0, prev 0
-        000132: type 70 (C_ELEMENT), str 281 [item], contents 133, next 0, prev 0
-            000133: type 75 (C_PREDICATE), str 0 [], contents 139, next 0, prev 0
-                000139: type 14 (L_EQUALS), str 296 [=], contents 140, next 0, prev 0
-                    000140: type 74 (C_PATH), str 0 [], contents 134, next 141, prev 0
-                        000134: type 70 (C_ELEMENT), str 288 [a], contents 135, next 0, prev 0
-                            000135: type 75 (C_PREDICATE), str 0 [], contents 138, next 0, prev 0
-                                000138: type 74 (C_PATH), str 0 [], contents 136, next 0, prev 0
-                                    000136: type 70 (C_ELEMENT), str 292 [b], contents 0, next 0, prev 0
-                    000141: type 53 (T_NUMBER), str 298 [1], contents 0, next 0, prev 140
---- 10: 155
-    000155: type 74 (C_PATH), str 0 [], contents 145, next 0, prev 0
-        000145: type 70 (C_ELEMENT), str 302 [item], contents 146, next 0, prev 0
-            000146: type 75 (C_PREDICATE), str 0 [], contents 150, next 0, prev 0
-                000150: type 14 (L_EQUALS), str 315 [=], contents 151, next 0, prev 0
-                    000151: type 74 (C_PATH), str 0 [], contents 147, next 152, prev 0
-                        000147: type 70 (C_ELEMENT), str 309 [a], contents 0, next 149, prev 0
-                        000149: type 70 (C_ELEMENT), str 313 [b], contents 0, next 0, prev 147
-                    000152: type 53 (T_NUMBER), str 317 [1], contents 0, next 0, prev 151
---- 11: 199
+--- 8: 199
     000199: type 74 (C_PATH), str 0 [], contents 194, next 0, prev 0
         000194: type 70 (C_ELEMENT), str 414 [five], contents 0, next 197, prev 0
         000197: type 68 (C_ATTRIBUTE), str 423 [foo], contents 0, next 0, prev 194
---- 12: 234
+--- 9: 234
     000234: type 74 (C_PATH), str 0 [], contents 224, next 0, prev 0
         000224: type 70 (C_ELEMENT), str 505 [ten], contents 225, next 0, prev 0
             000225: type 75 (C_PREDICATE), str 0 [], contents 232, next 0, prev 0
@@ -2952,7 +2475,6 @@ xpath_01: filter expression feature is unsupported: parent axis ('..')
 xpath_01: filter expression feature is unsupported: descendant child (e.g. 'one//two')
 xpath_01: could not add the requested filter
 added filter: -1
-xpath_01: test: filter expression feature is unsupported: descendant child (e.g. 'one//two')
 xpath_01: test: filter expression feature is unsupported: plus sign ('+')
 --- 0: 14
     000014: type 74 (C_PATH), str 0 [], contents 1, next 0, prev 0
@@ -2995,12 +2517,7 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
 --- 4: 51
     000051: type 73 (C_NOT), str 106 [!], contents 52, next 0, prev 0
         000052: type 70 (C_ELEMENT), str 108 [six], contents 0, next 0, prev 0
---- 5: 58
-    000058: type 74 (C_PATH), str 0 [], contents 54, next 0, prev 0
-        000054: type 70 (C_ELEMENT), str 112 [foo], contents 0, next 55, prev 0
-        000055: type 69 (C_DESCENDANT), str 116 [//], contents 0, next 56, prev 54
-        000056: type 70 (C_ELEMENT), str 119 [goo], contents 0, next 0, prev 55
---- 6: 59
+--- 5: 59
     000059: type 73 (C_NOT), str 123 [!], contents 60, next 0, prev 0
         000060: type 70 (C_ELEMENT), str 125 [seven], contents 61, next 68, prev 0
             000061: type 75 (C_PREDICATE), str 0 [], contents 63, next 0, prev 0
@@ -3014,10 +2531,10 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
                     000072: type 74 (C_PATH), str 0 [], contents 70, next 73, prev 0
                         000070: type 70 (C_ELEMENT), str 148 [z], contents 0, next 0, prev 0
                     000073: type 53 (T_NUMBER), str 153 [4], contents 0, next 0, prev 72
---- 7: 78
+--- 6: 78
     000078: type 74 (C_PATH), str 0 [], contents 76, next 0, prev 0
         000076: type 70 (C_ELEMENT), str 159 [fish], contents 0, next 0, prev 0
---- 8: 131
+--- 7: 131
     000131: type 74 (C_PATH), str 0 [], contents 79, next 0, prev 0
         000079: type 70 (C_ELEMENT), str 164 [some], contents 80, next 101, prev 0
             000080: type 75 (C_PREDICATE), str 0 [], contents 82, next 0, prev 0
@@ -3065,45 +2582,17 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
                             000124: type 70 (C_ELEMENT), str 272 [y], contents 0, next 0, prev 0
                         000129: type 74 (C_PATH), str 0 [], contents 127, next 0, prev 126
                             000127: type 70 (C_ELEMENT), str 277 [z], contents 0, next 0, prev 0
---- 9: 144
-    000144: type 74 (C_PATH), str 0 [], contents 132, next 0, prev 0
-        000132: type 70 (C_ELEMENT), str 281 [item], contents 133, next 0, prev 0
-            000133: type 75 (C_PREDICATE), str 0 [], contents 139, next 0, prev 0
-                000139: type 14 (L_EQUALS), str 296 [=], contents 140, next 0, prev 0
-                    000140: type 74 (C_PATH), str 0 [], contents 134, next 141, prev 0
-                        000134: type 70 (C_ELEMENT), str 288 [a], contents 135, next 0, prev 0
-                            000135: type 75 (C_PREDICATE), str 0 [], contents 138, next 0, prev 0
-                                000138: type 74 (C_PATH), str 0 [], contents 136, next 0, prev 0
-                                    000136: type 70 (C_ELEMENT), str 292 [b], contents 0, next 0, prev 0
-                    000141: type 53 (T_NUMBER), str 298 [1], contents 0, next 0, prev 140
---- 10: 155
-    000155: type 74 (C_PATH), str 0 [], contents 145, next 0, prev 0
-        000145: type 70 (C_ELEMENT), str 302 [item], contents 146, next 0, prev 0
-            000146: type 75 (C_PREDICATE), str 0 [], contents 150, next 0, prev 0
-                000150: type 14 (L_EQUALS), str 315 [=], contents 151, next 0, prev 0
-                    000151: type 74 (C_PATH), str 0 [], contents 147, next 152, prev 0
-                        000147: type 70 (C_ELEMENT), str 309 [a], contents 0, next 149, prev 0
-                        000149: type 70 (C_ELEMENT), str 313 [b], contents 0, next 0, prev 147
-                    000152: type 53 (T_NUMBER), str 317 [1], contents 0, next 0, prev 151
---- 11: 199
+--- 8: 199
     000199: type 74 (C_PATH), str 0 [], contents 194, next 0, prev 0
         000194: type 70 (C_ELEMENT), str 414 [five], contents 0, next 197, prev 0
         000197: type 68 (C_ATTRIBUTE), str 423 [foo], contents 0, next 0, prev 194
---- 12: 234
+--- 9: 234
     000234: type 74 (C_PATH), str 0 [], contents 224, next 0, prev 0
         000224: type 70 (C_ELEMENT), str 505 [ten], contents 225, next 0, prev 0
             000225: type 75 (C_PREDICATE), str 0 [], contents 232, next 0, prev 0
                 000232: type 74 (C_PATH), str 0 [], contents 227, next 0, prev 0
                     000227: type 68 (C_ATTRIBUTE), str 513 [foo], contents 0, next 230, prev 0
                     000230: type 68 (C_ATTRIBUTE), str 521 [goo], contents 0, next 0, prev 227
---- 13: 256
-    000256: type 74 (C_PATH), str 0 [], contents 248, next 0, prev 0
-        000248: type 70 (C_ELEMENT), str 569 [item], contents 249, next 0, prev 0
-            000249: type 75 (C_PREDICATE), str 0 [], contents 254, next 0, prev 0
-                000254: type 74 (C_PATH), str 0 [], contents 250, next 0, prev 0
-                    000250: type 9 (L_DOTDOT), str 576 [..], contents 0, next 251, prev 0
-                    000251: type 69 (C_DESCENDANT), str 579 [//], contents 0, next 252, prev 250
-                    000252: type 70 (C_ELEMENT), str 582 [fail], contents 0, next 0, prev 251
 main: status: zero
 main: input '? item[..//node()]'
 adding filter: 'item[..//node()]'
@@ -3112,7 +2601,6 @@ xpath_01: filter expression feature is unsupported: descendant child (e.g. 'one/
 xpath_01: filter expression feature is unsupported: 'node()'
 xpath_01: could not add the requested filter
 added filter: -1
-xpath_01: test: filter expression feature is unsupported: descendant child (e.g. 'one//two')
 xpath_01: test: filter expression feature is unsupported: plus sign ('+')
 --- 0: 14
     000014: type 74 (C_PATH), str 0 [], contents 1, next 0, prev 0
@@ -3155,12 +2643,7 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
 --- 4: 51
     000051: type 73 (C_NOT), str 106 [!], contents 52, next 0, prev 0
         000052: type 70 (C_ELEMENT), str 108 [six], contents 0, next 0, prev 0
---- 5: 58
-    000058: type 74 (C_PATH), str 0 [], contents 54, next 0, prev 0
-        000054: type 70 (C_ELEMENT), str 112 [foo], contents 0, next 55, prev 0
-        000055: type 69 (C_DESCENDANT), str 116 [//], contents 0, next 56, prev 54
-        000056: type 70 (C_ELEMENT), str 119 [goo], contents 0, next 0, prev 55
---- 6: 59
+--- 5: 59
     000059: type 73 (C_NOT), str 123 [!], contents 60, next 0, prev 0
         000060: type 70 (C_ELEMENT), str 125 [seven], contents 61, next 68, prev 0
             000061: type 75 (C_PREDICATE), str 0 [], contents 63, next 0, prev 0
@@ -3174,10 +2657,10 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
                     000072: type 74 (C_PATH), str 0 [], contents 70, next 73, prev 0
                         000070: type 70 (C_ELEMENT), str 148 [z], contents 0, next 0, prev 0
                     000073: type 53 (T_NUMBER), str 153 [4], contents 0, next 0, prev 72
---- 7: 78
+--- 6: 78
     000078: type 74 (C_PATH), str 0 [], contents 76, next 0, prev 0
         000076: type 70 (C_ELEMENT), str 159 [fish], contents 0, next 0, prev 0
---- 8: 131
+--- 7: 131
     000131: type 74 (C_PATH), str 0 [], contents 79, next 0, prev 0
         000079: type 70 (C_ELEMENT), str 164 [some], contents 80, next 101, prev 0
             000080: type 75 (C_PREDICATE), str 0 [], contents 82, next 0, prev 0
@@ -3225,51 +2708,15 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
                             000124: type 70 (C_ELEMENT), str 272 [y], contents 0, next 0, prev 0
                         000129: type 74 (C_PATH), str 0 [], contents 127, next 0, prev 126
                             000127: type 70 (C_ELEMENT), str 277 [z], contents 0, next 0, prev 0
---- 9: 144
-    000144: type 74 (C_PATH), str 0 [], contents 132, next 0, prev 0
-        000132: type 70 (C_ELEMENT), str 281 [item], contents 133, next 0, prev 0
-            000133: type 75 (C_PREDICATE), str 0 [], contents 139, next 0, prev 0
-                000139: type 14 (L_EQUALS), str 296 [=], contents 140, next 0, prev 0
-                    000140: type 74 (C_PATH), str 0 [], contents 134, next 141, prev 0
-                        000134: type 70 (C_ELEMENT), str 288 [a], contents 135, next 0, prev 0
-                            000135: type 75 (C_PREDICATE), str 0 [], contents 138, next 0, prev 0
-                                000138: type 74 (C_PATH), str 0 [], contents 136, next 0, prev 0
-                                    000136: type 70 (C_ELEMENT), str 292 [b], contents 0, next 0, prev 0
-                    000141: type 53 (T_NUMBER), str 298 [1], contents 0, next 0, prev 140
---- 10: 155
-    000155: type 74 (C_PATH), str 0 [], contents 145, next 0, prev 0
-        000145: type 70 (C_ELEMENT), str 302 [item], contents 146, next 0, prev 0
-            000146: type 75 (C_PREDICATE), str 0 [], contents 150, next 0, prev 0
-                000150: type 14 (L_EQUALS), str 315 [=], contents 151, next 0, prev 0
-                    000151: type 74 (C_PATH), str 0 [], contents 147, next 152, prev 0
-                        000147: type 70 (C_ELEMENT), str 309 [a], contents 0, next 149, prev 0
-                        000149: type 70 (C_ELEMENT), str 313 [b], contents 0, next 0, prev 147
-                    000152: type 53 (T_NUMBER), str 317 [1], contents 0, next 0, prev 151
---- 11: 199
+--- 8: 199
     000199: type 74 (C_PATH), str 0 [], contents 194, next 0, prev 0
         000194: type 70 (C_ELEMENT), str 414 [five], contents 0, next 197, prev 0
         000197: type 68 (C_ATTRIBUTE), str 423 [foo], contents 0, next 0, prev 194
---- 12: 234
+--- 9: 234
     000234: type 74 (C_PATH), str 0 [], contents 224, next 0, prev 0
         000224: type 70 (C_ELEMENT), str 505 [ten], contents 225, next 0, prev 0
             000225: type 75 (C_PREDICATE), str 0 [], contents 232, next 0, prev 0
                 000232: type 74 (C_PATH), str 0 [], contents 227, next 0, prev 0
                     000227: type 68 (C_ATTRIBUTE), str 513 [foo], contents 0, next 230, prev 0
                     000230: type 68 (C_ATTRIBUTE), str 521 [goo], contents 0, next 0, prev 227
---- 13: 256
-    000256: type 74 (C_PATH), str 0 [], contents 248, next 0, prev 0
-        000248: type 70 (C_ELEMENT), str 569 [item], contents 249, next 0, prev 0
-            000249: type 75 (C_PREDICATE), str 0 [], contents 254, next 0, prev 0
-                000254: type 74 (C_PATH), str 0 [], contents 250, next 0, prev 0
-                    000250: type 9 (L_DOTDOT), str 576 [..], contents 0, next 251, prev 0
-                    000251: type 69 (C_DESCENDANT), str 579 [//], contents 0, next 252, prev 250
-                    000252: type 70 (C_ELEMENT), str 582 [fail], contents 0, next 0, prev 251
---- 14: 267
-    000267: type 74 (C_PATH), str 0 [], contents 257, next 0, prev 0
-        000257: type 70 (C_ELEMENT), str 589 [item], contents 258, next 0, prev 0
-            000258: type 75 (C_PREDICATE), str 0 [], contents 265, next 0, prev 0
-                000265: type 74 (C_PATH), str 0 [], contents 259, next 0, prev 0
-                    000259: type 9 (L_DOTDOT), str 596 [..], contents 0, next 260, prev 0
-                    000260: type 69 (C_DESCENDANT), str 599 [//], contents 0, next 261, prev 259
-                    000261: type 36 (K_NODE), str 602 [node], contents 0, next 0, prev 260
 main: status: zero

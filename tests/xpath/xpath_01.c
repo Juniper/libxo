@@ -125,6 +125,48 @@ unquote_token (char *cp)
     return cp + 1;
 }
 
+/* Names for the "f" command, which allows features */
+static struct {
+    const char *name;
+    int feature;
+} feature_names[] = {
+    { "dotdot", XO_XPF_DOTDOT },
+    { "text", XO_XPF_TEXT },
+    { "predicate-paths", XO_XPF_PREDICATE_PATHS },
+    { "nested-predicates", XO_XPF_NESTED_PREDICATES },
+    { "axis-name", XO_XPF_AXIS_NAME },
+    { "sibling-axes", XO_XPF_SIBLING_AXES },
+    { NULL, 0 }
+};
+
+/*
+ * Allow the features named in 'names' (space-separated) in the
+ * handle's filter, starting from its current list
+ */
+static void
+do_allow_features (xo_handle_t *xop, char *names)
+{
+    xo_filter_t *xfp = xo_get_filter_data(xop, TRUE);
+    if (xfp == NULL)
+	xo_errx(1, "allocation of filter failed");
+
+    for (char *name = strtok(names, " "); name; name = strtok(NULL, " ")) {
+	int i;
+	for (i = 0; feature_names[i].name; i++)
+	    if (xo_streq(feature_names[i].name, name))
+		break;
+
+	if (feature_names[i].name == NULL) {
+	    fprintf(stderr, "main: unknown feature: '%s'\n", name);
+	    continue;
+	}
+
+	int features[] = { feature_names[i].feature, 0 };
+	if (xo_filter_allow_features(xfp, features) < 0)
+	    fprintf(stderr, "main: allow failed: '%s'\n", name);
+    }
+}
+
 static int
 do_add_filter (xo_handle_t *xop, xo_xparse_data_t *xdp, const char *filter)
 {
@@ -205,6 +247,13 @@ do_work (xo_handle_t *xop, xo_filter_t *xfp, xo_xparse_data_t *xdp,
 	    cp = trim(cp + 1);
 
 	    do_add_filter(xop, xdp, cp);
+	    break;
+
+	case 'f':		/* Allow features */
+	    if (opt_filter)
+		break;		/* Ignore if there's a command-line filter */
+
+	    do_allow_features(xop, trim(cp + 1));
 	    break;
 
 	case '+':

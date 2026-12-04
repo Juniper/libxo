@@ -1529,3 +1529,303 @@ main: input '>num'
 main: status: track
 main: input '}num'
 main: status: track
+main: input ''
+main: input '# Test 22: div by zero is Infinity, past any number (expect: one, two)'
+main: input 'r'
+main: status: zero
+main: input '?num[1 div 0 > big]'
+adding filter: 'num[1 div 0 > big]'
+added filter: 0
+--- 0: 11
+    000011: type 74 (C_PATH), str 0 [], contents 1, next 0, prev 0
+        000001: type 70 (C_ELEMENT), str 1 [num], contents 2, next 0, prev 0
+            000002: type 75 (C_PREDICATE), str 0 [], contents 6, next 0, prev 0
+                000006: type 15 (L_GRTR), str 15 [>], contents 4, next 0, prev 0
+                    000004: type 41 (K_DIV), str 9 [div], contents 3, next 9, prev 0
+                        000003: type 53 (T_NUMBER), str 7 [1], contents 0, next 5, prev 0
+                        000005: type 53 (T_NUMBER), str 13 [0], contents 0, next 0, prev 3
+                    000009: type 74 (C_PATH), str 0 [], contents 7, next 0, prev 4
+                        000007: type 70 (C_ELEMENT), str 17 [big], contents 0, next 0, prev 0
+main: status: zero
+main: input '{num'
+main: status: zero
+main: input '<num'
+main: status: predicate
+main: input '= id one'
+main: field: 'id'='one'
+main: status: predicate
+main: input '= big 18446744073709551614'
+main: field: 'big'='18446744073709551614'
+main: status: full
+main: input '= max 9223372036854775807'
+main: field: 'max'='9223372036854775807'
+main: status: full
+main: input '= neg -9223372036854775808'
+main: field: 'neg'='-9223372036854775808'
+main: status: full
+main: input '= hex 0x10'
+main: field: 'hex'='0x10'
+main: status: full
+main: input '= octal 010'
+main: field: 'octal'='010'
+main: status: full
+main: input '= half 2.5'
+main: field: 'half'='2.5'
+main: status: full
+main: input '>num'
+main: status: track
+main: input '<num'
+main: status: predicate
+main: input '= id two'
+main: field: 'id'='two'
+main: status: predicate
+main: input '= big 2'
+main: field: 'big'='2'
+main: status: full
+main: input '= max 1'
+main: field: 'max'='1'
+main: status: full
+main: input '= neg -1'
+main: field: 'neg'='-1'
+main: status: full
+main: input '= hex 0x1'
+main: field: 'hex'='0x1'
+main: status: full
+main: input '= octal 07'
+main: field: 'octal'='07'
+main: status: full
+main: input '= half 0.5'
+main: field: 'half'='0.5'
+main: status: full
+main: input '>num'
+main: status: track
+main: input '}num'
+main: status: track
+main: input ''
+main: input '# Test 23: a negative over zero is -Infinity (expect: one, two)'
+main: input 'r'
+main: status: zero
+main: input '?num[neg div 0 < neg]'
+adding filter: 'num[neg div 0 < neg]'
+added filter: 0
+--- 0: 12
+    000012: type 74 (C_PATH), str 0 [], contents 1, next 0, prev 0
+        000001: type 70 (C_ELEMENT), str 1 [num], contents 2, next 0, prev 0
+            000002: type 75 (C_PREDICATE), str 0 [], contents 7, next 0, prev 0
+                000007: type 17 (L_LESS), str 17 [<], contents 4, next 0, prev 0
+                    000004: type 41 (K_DIV), str 11 [div], contents 5, next 10, prev 0
+                        000005: type 74 (C_PATH), str 0 [], contents 3, next 6, prev 0
+                            000003: type 70 (C_ELEMENT), str 7 [neg], contents 0, next 0, prev 0
+                        000006: type 53 (T_NUMBER), str 15 [0], contents 0, next 0, prev 5
+                    000010: type 74 (C_PATH), str 0 [], contents 8, next 0, prev 4
+                        000008: type 70 (C_ELEMENT), str 19 [neg], contents 0, next 0, prev 0
+main: status: zero
+main: input '{num'
+main: status: zero
+main: input '<num'
+main: status: predicate
+main: input '= id one'
+main: field: 'id'='one'
+main: status: predicate
+main: input '= big 18446744073709551614'
+main: field: 'big'='18446744073709551614'
+main: status: predicate
+main: input '= max 9223372036854775807'
+main: field: 'max'='9223372036854775807'
+main: status: predicate
+main: input '= neg -9223372036854775808'
+main: field: 'neg'='-9223372036854775808'
+main: status: full
+main: input '= hex 0x10'
+main: field: 'hex'='0x10'
+main: status: full
+main: input '= octal 010'
+main: field: 'octal'='010'
+main: status: full
+main: input '= half 2.5'
+main: field: 'half'='2.5'
+main: status: full
+main: input '>num'
+main: status: track
+main: input '<num'
+main: status: predicate
+main: input '= id two'
+main: field: 'id'='two'
+main: status: predicate
+main: input '= big 2'
+main: field: 'big'='2'
+main: status: predicate
+main: input '= max 1'
+main: field: 'max'='1'
+main: status: predicate
+main: input '= neg -1'
+main: field: 'neg'='-1'
+main: status: full
+main: input '= hex 0x1'
+main: field: 'hex'='0x1'
+main: status: full
+main: input '= octal 07'
+main: field: 'octal'='07'
+main: status: full
+main: input '= half 0.5'
+main: field: 'half'='0.5'
+main: status: full
+main: input '>num'
+main: status: track
+main: input '}num'
+main: status: track
+main: input ''
+main: input '# Test 24: 0 div 0 is NaN, which isn't equal to itself (expect: one, two)'
+main: input 'r'
+main: status: zero
+main: input '?num[0 div 0 != 0 div 0]'
+adding filter: 'num[0 div 0 != 0 div 0]'
+added filter: 0
+--- 0: 12
+    000012: type 74 (C_PATH), str 0 [], contents 1, next 0, prev 0
+        000001: type 70 (C_ELEMENT), str 1 [num], contents 2, next 0, prev 0
+            000002: type 75 (C_PREDICATE), str 0 [], contents 6, next 0, prev 0
+                000006: type 21 (L_NOTEQUALS), str 15 [!=], contents 4, next 0, prev 0
+                    000004: type 41 (K_DIV), str 9 [div], contents 3, next 8, prev 0
+                        000003: type 53 (T_NUMBER), str 7 [0], contents 0, next 5, prev 0
+                        000005: type 53 (T_NUMBER), str 13 [0], contents 0, next 0, prev 3
+                    000008: type 41 (K_DIV), str 20 [div], contents 7, next 0, prev 4
+                        000007: type 53 (T_NUMBER), str 18 [0], contents 0, next 9, prev 0
+                        000009: type 53 (T_NUMBER), str 24 [0], contents 0, next 0, prev 7
+main: status: zero
+main: input '{num'
+main: status: zero
+main: input '<num'
+main: status: full
+main: input '= id one'
+main: field: 'id'='one'
+main: status: full
+main: input '= big 18446744073709551614'
+main: field: 'big'='18446744073709551614'
+main: status: full
+main: input '= max 9223372036854775807'
+main: field: 'max'='9223372036854775807'
+main: status: full
+main: input '= neg -9223372036854775808'
+main: field: 'neg'='-9223372036854775808'
+main: status: full
+main: input '= hex 0x10'
+main: field: 'hex'='0x10'
+main: status: full
+main: input '= octal 010'
+main: field: 'octal'='010'
+main: status: full
+main: input '= half 2.5'
+main: field: 'half'='2.5'
+main: status: full
+main: input '>num'
+main: status: track
+main: input '<num'
+main: status: full
+main: input '= id two'
+main: field: 'id'='two'
+main: status: full
+main: input '= big 2'
+main: field: 'big'='2'
+main: status: full
+main: input '= max 1'
+main: field: 'max'='1'
+main: status: full
+main: input '= neg -1'
+main: field: 'neg'='-1'
+main: status: full
+main: input '= hex 0x1'
+main: field: 'hex'='0x1'
+main: status: full
+main: input '= octal 07'
+main: field: 'octal'='07'
+main: status: full
+main: input '= half 0.5'
+main: field: 'half'='0.5'
+main: status: full
+main: input '>num'
+main: status: track
+main: input '}num'
+main: status: track
+main: input ''
+main: input '# Test 25: mod 0 is NaN, so no compare is true (expect: none)'
+main: input 'r'
+main: status: zero
+main: input '?num[max mod 0 = max mod 0 or half mod 0 >= 0]'
+adding filter: 'num[max mod 0 = max mod 0 or half mod 0 >= 0]'
+added filter: 0
+--- 0: 21
+    000021: type 74 (C_PATH), str 0 [], contents 1, next 0, prev 0
+        000001: type 70 (C_ELEMENT), str 1 [num], contents 2, next 0, prev 0
+            000002: type 75 (C_PREDICATE), str 0 [], contents 12, next 0, prev 0
+                000012: type 43 ('+'), str 29 [or], contents 7, next 0, prev 0
+                    000007: type 14 (L_EQUALS), str 17 [=], contents 4, next 17, prev 0
+                        000004: type 42 ('*'), str 11 [mod], contents 5, next 9, prev 0
+                            000005: type 74 (C_PATH), str 0 [], contents 3, next 6, prev 0
+                                000003: type 70 (C_ELEMENT), str 7 [max], contents 0, next 0, prev 0
+                            000006: type 53 (T_NUMBER), str 15 [0], contents 0, next 0, prev 5
+                        000009: type 42 ('*'), str 23 [mod], contents 10, next 0, prev 4
+                            000010: type 74 (C_PATH), str 0 [], contents 8, next 11, prev 0
+                                000008: type 70 (C_ELEMENT), str 19 [max], contents 0, next 0, prev 0
+                            000011: type 53 (T_NUMBER), str 27 [0], contents 0, next 0, prev 10
+                    000017: type 16 (L_GRTREQ), str 43 [>=], contents 14, next 0, prev 7
+                        000014: type 42 ('*'), str 37 [mod], contents 15, next 18, prev 0
+                            000015: type 74 (C_PATH), str 0 [], contents 13, next 16, prev 0
+                                000013: type 70 (C_ELEMENT), str 32 [half], contents 0, next 0, prev 0
+                            000016: type 53 (T_NUMBER), str 41 [0], contents 0, next 0, prev 15
+                        000018: type 53 (T_NUMBER), str 46 [0], contents 0, next 0, prev 14
+main: status: zero
+main: input '{num'
+main: status: zero
+main: input '<num'
+main: status: predicate
+main: input '= id one'
+main: field: 'id'='one'
+main: status: predicate
+main: input '= big 18446744073709551614'
+main: field: 'big'='18446744073709551614'
+main: status: predicate
+main: input '= max 9223372036854775807'
+main: field: 'max'='9223372036854775807'
+main: status: predicate
+main: input '= neg -9223372036854775808'
+main: field: 'neg'='-9223372036854775808'
+main: status: predicate
+main: input '= hex 0x10'
+main: field: 'hex'='0x10'
+main: status: predicate
+main: input '= octal 010'
+main: field: 'octal'='010'
+main: status: predicate
+main: input '= half 2.5'
+main: field: 'half'='2.5'
+main: status: track
+main: input '>num'
+main: status: track
+main: input '<num'
+main: status: predicate
+main: input '= id two'
+main: field: 'id'='two'
+main: status: predicate
+main: input '= big 2'
+main: field: 'big'='2'
+main: status: predicate
+main: input '= max 1'
+main: field: 'max'='1'
+main: status: predicate
+main: input '= neg -1'
+main: field: 'neg'='-1'
+main: status: predicate
+main: input '= hex 0x1'
+main: field: 'hex'='0x1'
+main: status: predicate
+main: input '= octal 07'
+main: field: 'octal'='07'
+main: status: predicate
+main: input '= half 0.5'
+main: field: 'half'='0.5'
+main: status: track
+main: input '>num'
+main: status: track
+main: input '}num'
+main: status: track

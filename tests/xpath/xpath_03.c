@@ -521,6 +521,27 @@ data_step (xo_filter_data_t *dp, xo_eval_node_t id, xo_eval_axis_t axis,
 	data_step_descend(dp, id, ntest, name, len, ns);
 	break;
 
+    case XO_AXIS_FOLLOWING_SIBLING:
+    case XO_AXIS_PRECEDING_SIBLING:
+	if (tnp->tn_parent == 0 || tnp->tn_kind == NK_ATTR)
+	    break;
+
+	tnode_t *pnp = tree_node(dp, tnp->tn_parent);
+	int me;
+	for (me = 0; me < pnp->tn_kids_count; me++)
+	    if (pnp->tn_kids[me] == id)
+		break;
+
+	/* Axis order: nearest sibling first */
+	if (axis == XO_AXIS_FOLLOWING_SIBLING) {
+	    for (int i = me + 1; i < pnp->tn_kids_count; i++)
+		data_step_add(dp, pnp->tn_kids[i], axis, ntest, name, len, ns);
+	} else {
+	    for (int i = me - 1; i >= 0; i--)
+		data_step_add(dp, pnp->tn_kids[i], axis, ntest, name, len, ns);
+	}
+	break;
+
     default:
 	return -1;
     }
