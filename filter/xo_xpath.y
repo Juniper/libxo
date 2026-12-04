@@ -139,6 +139,7 @@
 %token C_UNI_MINUS	    86 /* Unary minus */
 %token C_NAN		    87 /* Not a number (XPath's NaN) */
 %token C_NODESET	    88 /* Node-set, as a backend handle */
+%token C_SIBLING_AXES	    89 /* Sibling axes (following-sibling::) */
 /* Note: Add new names to xo_xparse_ttname_map[] in xo_xparse.c */
 
 /*
@@ -682,7 +683,7 @@ xpc_predicate :
 		    if (xo_xparse_node_type(xparse_data, $2) == T_NUMBER)
 			xo_xparse_node_set_type(xparse_data, $2, C_INDEX);
 		    xo_xparse_node_set_contents(xparse_data, $1, $2);
-		    /* Flag predicates that reference the context node ('.') */
+		    /* Flag predicates that read the node's own value */
 		    if (xo_xparse_node_contains_dot(xparse_data, $2))
 			xo_xparse_node_set_flags(xparse_data, $1, XXPF_USES_DOT);
 		    $$ = xo_xparse_yyval(xparse_data, $1);
