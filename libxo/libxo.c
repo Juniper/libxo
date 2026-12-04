@@ -3938,6 +3938,9 @@ xo_needed_encoding (xo_handle_t *xop)
     if (XOF_ISSET(xop, XOF_UTF8)) /* Check the override flag */
         return XF_ENC_UTF8;
 
+    if (xo_style(xop) == XO_STYLE_TEXT) /* Text defaults to locale */
+        return XF_ENC_LOCALE;
+
     return XF_ENC_UTF8;         /* Otherwise, we love UTF-8 */
 }
 
