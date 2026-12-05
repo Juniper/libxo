@@ -377,6 +377,17 @@ struct xo_xparse_data_s *
 xo_filter_xparse_data (xo_handle_t *xop, xo_filter_t *xfp);
 
 /*
+ * Send the filter's parse and compile warnings (including why a path
+ * was refused) to 'func' instead of the handle; NULL restores that.
+ */
+typedef void (*xo_filter_warn_func_t)(void *data, const char *fmt,
+				      va_list vap);
+
+void
+xo_filter_set_warn_func (xo_filter_t *xfp, xo_filter_warn_func_t func,
+			 void *data);
+
+/*
  * Parse expr as a single XPath expression (rather than the usual union
  * of location paths) into xfp's parse data.  Returns the root node id
  * of the expression, suitable as the 'root' for xo_eval_compile(), or
