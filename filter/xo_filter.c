@@ -1049,6 +1049,13 @@ xo_filter_xparse_data (xo_handle_t *xop UNUSED, xo_filter_t *xfp)
     return &xfp->xf_xd;
 }
 
+void
+xo_filter_set_warn_func (xo_filter_t *xfp, xo_filter_warn_func_t func,
+			 void *data)
+{
+    xo_xpath_set_warn_func(&xfp->xf_xd, func, data);
+}
+
 /*
  * Parse a single XPath expression (M_PARSE_XPATH) into the filter's
  * parse data, so callers (e.g. libpin) can hand the result to
