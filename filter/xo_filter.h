@@ -219,7 +219,7 @@ typedef xo_eval_ext_value_t
     (*xo_eval_ext_fn2_t)(xo_filter_data_t *dp, int argc,
 			 const xo_eval_ext_value_t *argv);
 
-#define XO_FILTER_DATA_OPS_VERSION 8
+#define XO_FILTER_DATA_OPS_VERSION 9
 
 typedef struct xo_filter_data_ops_s {
     uint32_t       xfdo_version;
@@ -318,6 +318,15 @@ typedef struct xo_filter_data_ops_s {
     xo_eval_ext_fn2_t (*xfdo_find_function2)(xo_filter_data_t *,
 					     const char *name,
 					     int *nargs, int *min_args);
+
+    /*
+     * Version 9: xfdo_node_ns_uri (optional, may be NULL) returns the
+     * namespace URI of a node, for namespace-uri(), or "" (or NULL)
+     * when it has none.  Like xfdo_node_name, which gives the node's
+     * qualified name, the string is valid until the next call.  libxo
+     * reads it only when xfdo_version is 9 or more.
+     */
+    const char *(*xfdo_node_ns_uri)(xo_filter_data_t *, xo_eval_node_t);
 } xo_filter_data_ops_t;
 
 /* Default data ops: heap allocation + xparse string-table name resolution */
