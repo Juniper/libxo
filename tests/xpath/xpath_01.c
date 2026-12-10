@@ -203,6 +203,239 @@ do_add_filter (xo_handle_t *xop, xo_xparse_data_t *xdp, const char *filter)
     return rc;
 }
 
+/*
+ * Print the parse tree at 'id' (and its xn_next chain), one node per
+ * line.  Node ids are left out, so trees built in different parse
+ * data can be compared.
+ */
+static void
+print_tree_fp (FILE *fp, xo_xparse_data_t *xdp, xo_xparse_node_id_t id,
+	       int indent)
+{
+    xo_xparse_node_t *xnp;
+
+    for ( ; id; id = xnp->xn_next) {
+	xnp = xo_xparse_node(xdp, id);
+	const char *str = xo_xparse_str(xdp, xnp->xn_str);
+
+	fprintf(fp, "%*s%s%s%s%s%s\n", indent, "",
+		xo_xparse_token_name(xnp->xn_type),
+		str ? " [" : "", str ?: "", str ? "]" : "",
+		(xnp->xn_flags & XXPF_USES_DOT) ? " uses-dot" : "");
+
+	if (xnp->xn_contents)
+	    print_tree_fp(fp, xdp, xnp->xn_contents, indent + 4);
+    }
+}
+
+static void
+print_tree (xo_xparse_data_t *xdp, xo_xparse_node_id_t id, int indent)
+{
+    print_tree_fp(stderr, xdp, id, indent);
+}
+
+/*
+ * Print the paths in xd_paths[] from 'start' on, and the XDF_ALL_*
+ * flags, into a malloc'd string.  It has no node ids, so it compares
+ * across parse data.
+ */
+static char *
+paths_text (xo_xparse_data_t *xdp, uint32_t start)
+{
+    char *buf = NULL;
+    size_t len = 0;
+    FILE *fp = open_memstream(&buf, &len);
+    if (fp == NULL)
+	xo_err(1, "open_memstream failed");
+
+    for (uint32_t i = start; i < xdp->xd_paths_cur; i++) {
+	fprintf(fp, "    path %u:\n", i - start);
+	print_tree_fp(fp, xdp, xdp->xd_paths[i], 6);
+    }
+
+    fprintf(fp, "    flags:%s%s\n",
+	    (xdp->xd_flags & XDF_ALL_NOTS) ? " all-nots" : "",
+	    (xdp->xd_flags & XDF_ALL_ABS) ? " all-abs" : "");
+    fclose(fp);
+
+    return buf;
+}
+
+/* Print the xo_eval_path_steps view of the path at 'id' */
+static void
+print_steps (xo_xparse_data_t *xdp, xo_xparse_node_id_t id)
+{
+    static const char *axes[] = {
+	"?", "self", "child", "attribute", "parent", "ancestor",
+	"ancestor-or-self", "descendant", "descendant-or-self",
+	"following-sibling", "preceding-sibling",
+    };
+    static const char *ntests[] = {
+	"?", "name", "star", "text", "node", "comment", "pi",
+    };
+    xo_eval_step_t steps[16];
+    int abs;
+
+    ssize_t count = xo_eval_path_steps(xdp, id, steps, 16, &abs);
+    if (count < 0) {
+	fprintf(stderr, "    steps: none\n");
+	return;
+    }
+
+    fprintf(stderr, "    steps: %zd%s\n", count, abs ? " absolute" : "");
+
+    for (ssize_t i = 0; i < count && i < 16; i++) {
+	xo_eval_step_t *xesp = &steps[i];
+
+	fprintf(stderr, "      %zd: node %zd, %s%s::%s",
+		i, xesp->xes_node,
+		(xesp->xes_flags & XESF_DESCENDANT) ? "// " : "",
+		axes[xesp->xes_axis], ntests[xesp->xes_ntest]);
+	if (xesp->xes_prefix)
+	    fprintf(stderr, " prefix '%.*s'",
+		    (int) xesp->xes_prefix_len, xesp->xes_prefix);
+	if (xesp->xes_name)
+	    fprintf(stderr, " name '%s'", xesp->xes_name);
+	if (xesp->xes_pred_count)
+	    fprintf(stderr, ", preds %d from %zd",
+		    xesp->xes_pred_count, xesp->xes_pred);
+	fprintf(stderr, "\n");
+    }
+}
+
+/*
+ * Handle the "v" command: parse an expression (M_PARSE_XPATH), print
+ * its tree, and print the views libxo gives of it: its kind, its
+ * union alternatives, and each alternative's steps.  With "debug",
+ * also print the tree a filter path list (M_PARSE_FULL) gives.
+ */
+static void
+do_view (xo_handle_t *xop, const char *expr)
+{
+    static const char *kinds[] = {
+	"other", "literal", "number", "variable", "path", "call", "union",
+    };
+
+    fprintf(stderr, "view: '%s'\n", expr);
+
+    xo_xparse_data_t *vdp = xo_xparse_create();
+    if (vdp == NULL)
+	xo_errx(1, "allocation of parse data failed");
+
+    if (opt_debug) {
+	int rc = xo_xparse_parse_string(xop, vdp, expr, M_PARSE_FULL);
+	if (rc != 0)
+	    fprintf(stderr, "  full: parse failed: %d\n", rc);
+
+	for (uint32_t j = 0; j < vdp->xd_paths_cur; j++) {
+	    fprintf(stderr, "  full %u:\n", j);
+	    print_tree(vdp, vdp->xd_paths[j], 4);
+	}
+
+	xo_xparse_destroy(vdp);
+	vdp = xo_xparse_create();
+	if (vdp == NULL)
+	    xo_errx(1, "allocation of parse data failed");
+    }
+
+    uint32_t start = vdp->xd_paths_cur;
+    int rc = xo_xparse_parse_string(xop, vdp, expr, M_PARSE_XPATH);
+    if (rc != 0 || vdp->xd_paths_cur <= start) {
+	fprintf(stderr, "  parse failed: %d\n", rc);
+	xo_xparse_destroy(vdp);
+	return;
+    }
+
+    xo_xparse_node_id_t root = vdp->xd_paths[start];
+    print_tree(vdp, root, 2);
+
+    xo_eval_expr_info_t xex;
+    if (xo_eval_expr_info(vdp, root, &xex) < 0)
+	fprintf(stderr, "  info: failed\n");
+    else {
+	fprintf(stderr, "  info: %s, node %zd", kinds[xex.xex_kind],
+		xex.xex_node);
+	if (xex.xex_name)
+	    fprintf(stderr, ", name '%s'", xex.xex_name);
+	if (xex.xex_kind == XO_EKIND_CALL)
+	    fprintf(stderr, ", argc %d", xex.xex_argc);
+	fprintf(stderr, "\n");
+    }
+
+    xo_xparse_node_id_t alts[8];
+    ssize_t count = xo_eval_union_alts(vdp, root, alts, 8);
+
+    fprintf(stderr, "  alts: %zd\n", count);
+    for (ssize_t i = 0; i < count && i < 8; i++) {
+	fprintf(stderr, "    alt %zd: node %zd\n", i, alts[i]);
+	print_steps(vdp, alts[i]);
+    }
+
+    xo_xparse_destroy(vdp);
+}
+
+/*
+ * Add 'expr' to the filter from a parse tree: parse it as an
+ * expression into parse data of its own, and add each union
+ * alternative with xo_filter_add_parsed.  Then add the same string to
+ * a fresh filter, and say whether the two added the same paths.
+ */
+static void
+do_add_parsed (xo_handle_t *xop, xo_filter_t *xfp, const char *expr)
+{
+    fprintf(stderr, "add parsed: '%s'\n", expr);
+
+    xo_xparse_data_t *vdp = xo_xparse_create();
+    if (vdp == NULL)
+	xo_errx(1, "allocation of parse data failed");
+
+    uint32_t vstart = vdp->xd_paths_cur;
+    int rc = xo_xparse_parse_string(xop, vdp, expr, M_PARSE_XPATH);
+    if (rc != 0 || vdp->xd_paths_cur <= vstart) {
+	fprintf(stderr, "  parse failed: %d\n", rc);
+	xo_xparse_destroy(vdp);
+	return;
+    }
+
+    xo_xparse_node_id_t alts[16];
+    ssize_t count = xo_eval_union_alts(vdp, vdp->xd_paths[vstart], alts, 16);
+    if (count < 0 || count > 16) {
+	fprintf(stderr, "  alts failed: %zd\n", count);
+	xo_xparse_destroy(vdp);
+	return;
+    }
+
+    xo_xparse_data_t *xdp = xo_filter_xparse_data(xop, xfp);
+    uint32_t start = xdp->xd_paths_cur;
+
+    for (ssize_t i = 0; i < count; i++) {
+	rc = xo_filter_add_parsed(xop, xfp, vdp, alts[i], 0, 0.0, 0);
+	fprintf(stderr, "  alt %zd: added: %d\n", i, rc);
+    }
+
+    xo_xparse_destroy(vdp);
+
+    char *parsed = paths_text(xdp, start);
+
+    xo_filter_t *ref = xo_filter_create_standalone();
+    if (ref == NULL)
+	xo_errx(1, "allocation of filter failed");
+
+    rc = xo_filter_walk_add(NULL, ref, expr);
+    xo_xparse_data_t *rdp = xo_filter_xparse_data(NULL, ref);
+    char *string = paths_text(rdp, 0);
+
+    fprintf(stderr, "%s", parsed);
+    if (strcmp(parsed, string) == 0)
+	fprintf(stderr, "  string add (%d): same\n", rc);
+    else
+	fprintf(stderr, "  string add (%d): DIFFER\n%s", rc, string);
+
+    free(parsed);
+    free(string);
+    xo_filter_destroy_standalone(ref);
+}
+
 static void
 do_work (xo_handle_t *xop, xo_filter_t *xfp, xo_xparse_data_t *xdp,
 	 const char *filename, FILE *in)
@@ -247,6 +480,17 @@ do_work (xo_handle_t *xop, xo_filter_t *xfp, xo_xparse_data_t *xdp,
 	    cp = trim(cp + 1);
 
 	    do_add_filter(xop, xdp, cp);
+	    break;
+
+	case 'p':		/* Add a filter from its parse tree */
+	    if (opt_filter)
+		break;		/* Ignore if there's a command-line filter */
+
+	    do_add_parsed(xop, xfp, trim(cp + 1));
+	    break;
+
+	case 'v':		/* View the parse trees */
+	    do_view(xop, trim(cp + 1));
 	    break;
 
 	case 'f':		/* Allow features */

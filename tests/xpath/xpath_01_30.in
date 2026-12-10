@@ -1,0 +1,96 @@
+#
+# xo_filter_add_parsed: "p" adds each alternative from a tree parsed
+# as an expression, and checks it against adding the string ("same"
+# or "DIFFER").  Each pattern then sees the same events added both
+# ways ("p", then "?"), so the statuses should match too.
+#
+p one[two == 4]
++one
+$two 4
+=output yes
+-one
+r
+?one[two == 4]
++one
+$two 4
+=output yes
+-one
+r
+p /top/item[@n = '2']/name
++top
+{item
+<item
+@n 2
+=name yes
+>item
+}item
+-top
+r
+?/top/item[@n = '2']/name
++top
+{item
+<item
+@n 2
+=name yes
+>item
+}item
+-top
+r
+p a//b
++a
++c
+=b yes
+-c
+-a
+r
+?a//b
++a
++c
+=b yes
+-c
+-a
+r
+p !secret
++secret
+=pw no
+-secret
+=other yes
+r
+?!secret
++secret
+=pw no
+-secret
+=other yes
+r
+p a/b | /c/d[e = 'x'] | f[last()]
++a
+=b 1
+-a
++c
++d
+$e x
+-d
+-c
+r
+?a/b | /c/d[e = 'x'] | f[last()]
++a
+=b 1
+-a
++c
++d
+$e x
+-d
+-c
+r
+p ns:a/ns:*
+r
+p (a | b)/c
+r
+p $v/a
+r
+p foo:bar(1)
+r
+p a[1 + 'x' * count(b)]/c[@d and not(e)]
+r
+p .
+r

@@ -847,6 +847,157 @@ run_expr (xo_filter_t *xfp, xo_filter_data_t *dp, const char *expr)
     xo_eval_prog_destroy(prog);
 }
 
+/*
+ * Run the program 'prog' with each node in the tree as the context
+ * node, appending the ids of those it's true for to 'buf'.  Returns
+ * -1 if a run fails.
+ */
+static int
+match_nodes (xo_filter_t *xfp, xo_filter_data_t *dp,
+	     struct xo_xparse_data_s *xdp, xo_eval_prog_t **progs,
+	     int count, char *buf, size_t size)
+{
+    size_t len = 0;
+
+    buf[0] = '\0';
+
+    for (uint32_t id = 1; id <= dp->xfd_nodes_count; id++) {
+	xo_eval_ctx_t ctx = { id, 1, 1 };
+	int hit = FALSE;
+
+	for (int i = 0; i < count && !hit; i++) {
+	    int is_bool, bool_val, missing;
+	    char *str = xo_eval_prog_run_ctx(NULL, xfp, xdp, progs[i], &ctx,
+					     &is_bool, &bool_val, &missing);
+	    free(str);
+
+	    if (missing || !is_bool)
+		return -1;
+
+	    hit = bool_val;
+	}
+
+	if (hit && len < size)
+	    len += snprintf(buf + len, size - len, " %u", id);
+    }
+
+    return 0;
+}
+
+/*
+ * Handle a "match PATTERN ;; EXPR" line: test every node against the
+ * match pattern (xo_eval_compile_pattern, each union alternative)
+ * and against EXPR, its text rewrite, as a boolean, and say whether
+ * the two agree.  Without " ;; EXPR", just test the pattern.
+ */
+static void
+run_match (xo_filter_t *xfp, xo_filter_data_t *dp, const char *line)
+{
+    char pattern[BUFSIZ];
+    const char *rewrite = strstr(line, " ;; ");
+
+    if (rewrite) {
+	snprintf(pattern, sizeof(pattern), "%.*s",
+		 (int) (rewrite - line), line);
+	rewrite += 4;
+    } else
+	snprintf(pattern, sizeof(pattern), "%s", line);
+
+    printf("match: %s\n", pattern);
+
+    struct xo_xparse_data_s *xdp = xo_filter_xparse_data(NULL, xfp);
+    ssize_t root = xo_filter_parse_expr(NULL, xfp, pattern);
+    if (root < 0) {
+	printf("  pattern: parse failed\n");
+	return;
+    }
+
+    ssize_t alts[16];
+    ssize_t count = xo_eval_union_alts(xdp, root, alts, 16);
+    xo_eval_prog_t *progs[16];
+    char pbuf[BUFSIZ], rbuf[BUFSIZ];
+    int i, prc = -1, rrc = -1;
+
+    for (i = 0; i < count && i < 16; i++) {
+	progs[i] = xo_eval_compile_pattern(xdp, alts[i], dp, &data_ops);
+	if (progs[i] == NULL)
+	    break;
+    }
+
+    if (i == count)
+	prc = match_nodes(xfp, dp, xdp, progs, i, pbuf, sizeof(pbuf));
+
+    while (i-- > 0)
+	xo_eval_prog_destroy(progs[i]);
+
+    if (prc < 0)
+	printf("  pattern: failed\n");
+    else
+	printf("  pattern:%s\n", pbuf);
+
+    if (rewrite == NULL)
+	return;
+
+    root = xo_filter_parse_expr(NULL, xfp, rewrite);
+    progs[0] = (root < 0) ? NULL
+	: xo_eval_compile(xdp, root, dp, &data_ops);
+    if (progs[0]) {
+	rrc = match_nodes(xfp, dp, xdp, progs, 1, rbuf, sizeof(rbuf));
+	xo_eval_prog_destroy(progs[0]);
+    }
+
+    if (rrc < 0)
+	printf("  rewrite: failed: %s\n", rewrite);
+    else
+	printf("  rewrite:%s\n", rbuf);
+
+    if (prc == 0 && rrc == 0)
+	printf("  %s\n", xo_streq(pbuf, rbuf) ? "agree" : "DIFFER");
+}
+
+/*
+ * Handle a "pred EXPR" line: compile each predicate of EXPR's last
+ * step from its own C_PREDICATE node (xo_eval_compile takes any node
+ * as its root) and test every node against it as a boolean.
+ */
+static void
+run_pred (xo_filter_t *xfp, xo_filter_data_t *dp, const char *expr)
+{
+    printf("pred: %s\n", expr);
+
+    struct xo_xparse_data_s *xdp = xo_filter_xparse_data(NULL, xfp);
+    ssize_t root = xo_filter_parse_expr(NULL, xfp, expr);
+    xo_eval_step_t steps[16];
+    int abs;
+    ssize_t count = (root < 0) ? -1
+	: xo_eval_path_steps(xdp, root, steps, 16, &abs);
+
+    if (count <= 0 || count > 16) {
+	printf("  no steps\n");
+	return;
+    }
+
+    xo_eval_step_t *xesp = &steps[count - 1];
+    ssize_t pred = xesp->xes_pred;
+
+    for (int i = 0; i < xesp->xes_pred_count; i++) {
+	char buf[BUFSIZ];
+	xo_eval_prog_t *prog = xo_eval_compile(xdp, pred, dp, &data_ops);
+
+	if (prog == NULL)
+	    printf("  %d: compile failed\n", i + 1);
+	else if (match_nodes(xfp, dp, xdp, &prog, 1, buf, sizeof(buf)) < 0)
+	    printf("  %d: failed\n", i + 1);
+	else
+	    printf("  %d:%s\n", i + 1, buf);
+
+	if (prog)
+	    xo_eval_prog_destroy(prog);
+
+	pred = xo_xparse_node(xdp, pred)->xn_next;
+    }
+}
+
 static char *
 read_all (FILE *in)
 {
@@ -931,7 +1082,12 @@ main (int argc, char **argv)
 	if (*line == '\0' || *line == '#')
 	    continue;
 
-	run_expr(xfp, &data, line);
+	if (strncmp(line, "match ", 6) == 0)
+	    run_match(xfp, &data, line + 6);
+	else if (strncmp(line, "pred ", 5) == 0)
+	    run_pred(xfp, &data, line + 5);
+	else
+	    run_expr(xfp, &data, line);
     }
 
     if (!opt_quiet && data.xfd_sets_live != 0)

@@ -106,6 +106,10 @@ TEST_FILES= \
     xpath_01_27.1.fullpath_slax_pretty.err \
     xpath_01_28.1.fullpath_slax_pretty.out \
     xpath_01_28.1.fullpath_slax_pretty.err \
+    xpath_01_29.1.fullpath_slax_pretty.out \
+    xpath_01_29.1.fullpath_slax_pretty.err \
+    xpath_01_30.1.fullpath_slax_pretty.out \
+    xpath_01_30.1.fullpath_slax_pretty.err \
     xpath_01_01.1.fullpath.out \
     xpath_01_01.1.fullpath.err \
     xpath_01_02.1.fullpath.out \
@@ -162,6 +166,10 @@ TEST_FILES= \
     xpath_01_27.1.fullpath.err \
     xpath_01_28.1.fullpath.out \
     xpath_01_28.1.fullpath.err \
+    xpath_01_29.1.fullpath.out \
+    xpath_01_29.1.fullpath.err \
+    xpath_01_30.1.fullpath.out \
+    xpath_01_30.1.fullpath.err \
     xpath_01_01.1.XP.out \
     xpath_01_01.1.XP.err \
     xpath_01_02.1.XP.out \
@@ -218,6 +226,10 @@ TEST_FILES= \
     xpath_01_27.1.XP.err \
     xpath_01_28.1.XP.out \
     xpath_01_28.1.XP.err \
+    xpath_01_29.1.XP.out \
+    xpath_01_29.1.XP.err \
+    xpath_01_30.1.XP.out \
+    xpath_01_30.1.XP.err \
     xpath_01_01.1.JP.out \
     xpath_01_01.1.JP.err \
     xpath_01_02.1.JP.out \
@@ -273,7 +285,11 @@ TEST_FILES= \
     xpath_01_27.1.JP.out \
     xpath_01_27.1.JP.err \
     xpath_01_28.1.JP.out \
-    xpath_01_28.1.JP.err
+    xpath_01_28.1.JP.err \
+    xpath_01_29.1.JP.out \
+    xpath_01_29.1.JP.err \
+    xpath_01_30.1.JP.out \
+    xpath_01_30.1.JP.err
 
 EXTRA_DIST = \
     ${TEST_CASES} \
@@ -355,7 +371,8 @@ WALK_BACKENDS = tree stream
 # Inputs to leave out of test-walk, e.g. "WALK_SKIP = xpath_01_23".
 # xpath_01_28 has refused filters: xpath_01 emits nothing for them,
 # while xpath_02, left with no filter, passes everything.
-WALK_SKIP = xpath_01_28
+# xpath_01_30 adds its filters with "p", which xpath_02 doesn't have.
+WALK_SKIP = xpath_01_28 xpath_01_30
 
 TEST_NUM = *
 
@@ -379,15 +396,17 @@ test-walk: xpath_02.test
 # against saved/; "test-xsltproc" runs the same expressions under
 # xsltproc (via xpath_03.xsl) and diffs that against xpath_03's own
 # output, which is how the saved results were checked.  The
-# NODES_EXT_INPUTS call xpath_03's own extension functions, which
-# xsltproc doesn't have, so they're left out of test-xsltproc.
+# NODES_EXT_INPUTS use what xsltproc doesn't have (xpath_03's own
+# extension functions, and its "match" and "pred" lines), so they're
+# left out of test-xsltproc.
 #
 noinst_PROGRAMS += xpath_03.test
 xpath_03_test_SOURCES = xpath_03.c
-EXTRA_DIST += xpath_03.c xpath_03.xsl xpath_03_01.in xpath_03_02.in
+EXTRA_DIST += xpath_03.c xpath_03.xsl xpath_03_01.in xpath_03_02.in \
+    xpath_03_03.in
 
 NODES_INPUTS = xpath_03_01
-NODES_EXT_INPUTS = xpath_03_02
+NODES_EXT_INPUTS = xpath_03_02 xpath_03_03
 EXTRA_DIST += ${foreach b,${NODES_INPUTS} ${NODES_EXT_INPUTS}, \
     saved/$b.out saved/$b.err}
 

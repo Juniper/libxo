@@ -1,0 +1,442 @@
+main: input '#'
+main: input '# Parse tree views (xo_eval_expr_info, xo_eval_union_alts,'
+main: input '# xo_eval_path_steps).  "v" parses an expression, prints its tree,'
+main: input '# its kind, its alternatives and each alternative's steps.'
+main: input '#'
+main: input ''
+main: input '# Test 1: kinds'
+main: input 'v 'lit''
+view: ''lit''
+  T_QUOTED [lit]
+  info: literal, node 1, name 'lit'
+  alts: 1
+    alt 0: node 1
+    steps: none
+main: status: zero
+main: input 'v 42'
+view: '42'
+  T_NUMBER [42]
+  info: number, node 1
+  alts: 1
+    alt 0: node 1
+    steps: none
+main: status: zero
+main: input 'v $var'
+view: '$var'
+  T_VAR [$var]
+  info: variable, node 1, name 'var'
+  alts: 1
+    alt 0: node 1
+    steps: none
+main: status: zero
+main: input 'v ($var)'
+view: '($var)'
+  C_EXPR [(]
+      T_VAR [$var]
+  info: variable, node 2, name 'var'
+  alts: 1
+    alt 0: node 2
+    steps: none
+main: status: zero
+main: input 'v concat(a, 'b', $c)'
+view: 'concat(a, 'b', $c)'
+  T_FUNCTION_NAME [concat]
+      C_PATH
+          C_ELEMENT [a]
+      T_QUOTED [b]
+      T_VAR [$c]
+  info: call, node 1, name 'concat', argc 3
+  alts: 1
+    alt 0: node 1
+    steps: none
+main: status: zero
+main: input 'v count(item)'
+view: 'count(item)'
+  T_FUNCTION_NAME [count]
+      C_PATH
+          C_ELEMENT [item]
+  info: call, node 1, name 'count', argc 1
+  alts: 1
+    alt 0: node 1
+    steps: none
+main: status: zero
+main: input 'v a = 'x''
+view: 'a = 'x''
+  L_EQUALS [=]
+      C_PATH
+          C_ELEMENT [a]
+      T_QUOTED [x]
+  info: other, node 2
+  alts: 1
+    alt 0: node 2
+    steps: none
+main: status: zero
+main: input 'v !a'
+view: '!a'
+  C_NOT [!]
+      C_ELEMENT [a]
+  info: other, node 1
+  alts: 1
+    alt 0: node 1
+    steps: none
+main: status: zero
+main: input 'v a | b'
+view: 'a | b'
+  C_UNION [|]
+      C_PATH
+          C_ELEMENT [a]
+      C_PATH
+          C_ELEMENT [b]
+  info: union, node 2
+  alts: 2
+    alt 0: node 3
+    steps: 1
+      0: node 1, child::name name 'a'
+    alt 1: node 6
+    steps: 1
+      0: node 4, child::name name 'b'
+main: status: zero
+main: input ''
+main: input '# Test 2: steps'
+main: input 'v item'
+view: 'item'
+  C_PATH
+      C_ELEMENT [item]
+  info: path, node 3
+  alts: 1
+    alt 0: node 3
+    steps: 1
+      0: node 1, child::name name 'item'
+main: status: zero
+main: input 'v a/b[c]'
+view: 'a/b[c]'
+  C_PATH
+      C_ELEMENT [a]
+      C_ELEMENT [b]
+          C_PREDICATE
+              C_PATH
+                  C_ELEMENT [c]
+  info: path, node 9
+  alts: 1
+    alt 0: node 9
+    steps: 2
+      0: node 1, child::name name 'a'
+      1: node 3, child::name name 'b', preds 1 from 4
+main: status: zero
+main: input 'v /a/b'
+view: '/a/b'
+  C_PATH
+      C_ABSOLUTE [/]
+      C_ELEMENT [a]
+      C_ELEMENT [b]
+  info: path, node 6
+  alts: 1
+    alt 0: node 6
+    steps: 2 absolute
+      0: node 2, child::name name 'a'
+      1: node 4, child::name name 'b'
+main: status: zero
+main: input 'v /'
+view: '/'
+  C_PATH
+      C_ABSOLUTE [/]
+  info: path, node 3
+  alts: 1
+    alt 0: node 3
+    steps: 0 absolute
+main: status: zero
+main: input 'v //x'
+view: '//x'
+  C_PATH
+      C_DESCENDANT [//]
+      C_ELEMENT [x]
+  info: path, node 4
+  alts: 1
+    alt 0: node 4
+    steps: 1 absolute
+      0: node 2, // child::name name 'x'
+main: status: zero
+main: input 'v a//b[1]'
+view: 'a//b[1]'
+  C_PATH
+      C_ELEMENT [a]
+      C_DESCENDANT [//]
+      C_ELEMENT [b]
+          C_PREDICATE
+              C_INDEX [1]
+  info: path, node 8
+  alts: 1
+    alt 0: node 8
+    steps: 2
+      0: node 1, child::name name 'a'
+      1: node 3, // child::name name 'b', preds 1 from 4
+main: status: zero
+main: input 'v /a/@b'
+view: '/a/@b'
+  C_PATH
+      C_ABSOLUTE [/]
+      C_ELEMENT [a]
+      C_ATTRIBUTE [b]
+  info: path, node 7
+  alts: 1
+    alt 0: node 7
+    steps: 2 absolute
+      0: node 2, child::name name 'a'
+      1: node 5, attribute::name name 'b'
+main: status: zero
+main: input 'v ns:a/@ns:b'
+view: 'ns:a/@ns:b'
+  C_PATH
+      C_ELEMENT [ns:a]
+      C_ATTRIBUTE [ns:b]
+  info: path, node 6
+  alts: 1
+    alt 0: node 6
+    steps: 2
+      0: node 1, child::name prefix 'ns' name 'a'
+      1: node 4, attribute::name prefix 'ns' name 'b'
+main: status: zero
+main: input 'v ns:*/@ns:*'
+view: 'ns:*/@ns:*'
+  C_PATH
+      C_ELEMENT [ns:*]
+      C_ATTRIBUTE [ns:*]
+  info: path, node 6
+  alts: 1
+    alt 0: node 6
+    steps: 2
+      0: node 1, child::star prefix 'ns'
+      1: node 4, attribute::star prefix 'ns'
+main: status: zero
+main: input 'v *'
+view: '*'
+  C_PATH
+      L_ASTERISK [*]
+  info: path, node 3
+  alts: 1
+    alt 0: node 3
+    steps: 1
+      0: node 1, child::star
+main: status: zero
+main: input 'v @x'
+view: '@x'
+  C_ATTRIBUTE [x]
+  info: path, node 2
+  alts: 1
+    alt 0: node 2
+    steps: 1
+      0: node 2, attribute::name name 'x'
+main: status: zero
+main: input 'v .'
+view: '.'
+  L_DOT [.]
+  info: path, node 1
+  alts: 1
+    alt 0: node 1
+    steps: 1
+      0: node 1, self::node
+main: status: zero
+main: input 'v ..'
+view: '..'
+  C_PATH
+      L_DOTDOT [..]
+  info: path, node 3
+  alts: 1
+    alt 0: node 3
+    steps: 1
+      0: node 1, parent::node
+main: status: zero
+main: input 'v text()'
+view: 'text()'
+  C_PATH
+      K_TEXT [text]
+  info: path, node 5
+  alts: 1
+    alt 0: node 5
+    steps: 1
+      0: node 1, child::text
+main: status: zero
+main: input 'v a/node()'
+view: 'a/node()'
+  C_PATH
+      C_ELEMENT [a]
+      K_NODE [node]
+  info: path, node 7
+  alts: 1
+    alt 0: node 7
+    steps: 2
+      0: node 1, child::name name 'a'
+      1: node 3, child::node
+main: status: zero
+main: input 'v comment()'
+view: 'comment()'
+  C_PATH
+      '!' [comment]
+  info: path, node 5
+  alts: 1
+    alt 0: node 5
+    steps: 1
+      0: node 1, child::comment
+main: status: zero
+main: input 'v processing-instruction('pi')'
+view: 'processing-instruction('pi')'
+  C_PATH
+      K_PROCESSING_INSTRUCTION [processing-instruction]
+          T_QUOTED [pi]
+  info: path, node 6
+  alts: 1
+    alt 0: node 6
+    steps: 1
+      0: node 1, child::pi
+main: status: zero
+main: input 'v child::a/ancestor::b'
+view: 'child::a/ancestor::b'
+  C_PATH
+      C_ELEMENT [a]
+          T_AXIS_NAME [child]
+      C_ELEMENT [b]
+          T_AXIS_NAME [ancestor]
+  info: path, node 9
+  alts: 1
+    alt 0: node 9
+    steps: 2
+      0: node 3, child::name name 'a'
+      1: node 7, ancestor::name name 'b'
+main: status: zero
+main: input 'v a[b][2]'
+view: 'a[b][2]'
+  C_PATH
+      C_ELEMENT [a]
+          C_PREDICATE
+              C_PATH
+                  C_ELEMENT [b]
+          C_PREDICATE
+              C_INDEX [2]
+  info: path, node 10
+  alts: 1
+    alt 0: node 10
+    steps: 1
+      0: node 1, child::name name 'a', preds 2 from 2
+main: status: zero
+main: input 'v ./a'
+view: './a'
+  C_PATH
+      L_DOT [.]
+      C_ELEMENT [a]
+  info: path, node 5
+  alts: 1
+    alt 0: node 5
+    steps: 2
+      0: node 1, self::node
+      1: node 3, child::name name 'a'
+main: status: zero
+main: input ''
+main: input '# Test 3: primary bases have no steps'
+main: input 'v $v/a'
+view: '$v/a'
+  C_PATH
+      T_VAR [$v]
+      L_SLASH [/]
+      C_ELEMENT [a]
+  info: path, node 5
+  alts: 1
+    alt 0: node 5
+    steps: none
+main: status: zero
+main: input 'v ($v)/a'
+view: '($v)/a'
+  C_PATH
+      C_EXPR [(]
+          T_VAR [$v]
+      L_SLASH [/]
+      C_ELEMENT [a]
+  info: path, node 7
+  alts: 1
+    alt 0: node 7
+    steps: none
+main: status: zero
+main: input 'v f()/a'
+view: 'f()/a'
+  C_PATH
+      T_FUNCTION_NAME [f]
+      L_SLASH [/]
+      C_ELEMENT [a]
+  info: path, node 7
+  alts: 1
+    alt 0: node 7
+    steps: none
+main: status: zero
+main: input 'v $v[1]'
+view: '$v[1]'
+  C_PATH
+      T_VAR [$v]
+      C_PREDICATE
+          C_INDEX [1]
+  info: path, node 6
+  alts: 1
+    alt 0: node 6
+    steps: none
+main: status: zero
+main: input ''
+main: input '# Test 4: unions'
+main: input 'v a | /b/c | //d[1]'
+view: 'a | /b/c | //d[1]'
+  C_UNION [|]
+      C_PATH
+          C_ELEMENT [a]
+      C_PATH
+          C_ABSOLUTE [/]
+          C_ELEMENT [b]
+          C_ELEMENT [c]
+      C_PATH
+          C_DESCENDANT [//]
+          C_ELEMENT [d]
+              C_PREDICATE
+                  C_INDEX [1]
+  info: union, node 2
+  alts: 3
+    alt 0: node 3
+    steps: 1
+      0: node 1, child::name name 'a'
+    alt 1: node 9
+    steps: 2 absolute
+      0: node 5, child::name name 'b'
+      1: node 7, child::name name 'c'
+    alt 2: node 16
+    steps: 1 absolute
+      0: node 11, // child::name name 'd', preds 1 from 12
+main: status: zero
+main: input 'v (a | b)'
+view: '(a | b)'
+  C_EXPR [(]
+      C_UNION [|]
+          C_PATH
+              C_ELEMENT [a]
+          C_PATH
+              C_ELEMENT [b]
+  info: union, node 3
+  alts: 2
+    alt 0: node 4
+    steps: 1
+      0: node 2, child::name name 'a'
+    alt 1: node 7
+    steps: 1
+      0: node 5, child::name name 'b'
+main: status: zero
+main: input 'v a | $v/b'
+view: 'a | $v/b'
+  C_UNION [|]
+      C_PATH
+          C_ELEMENT [a]
+      C_PATH
+          T_VAR [$v]
+          L_SLASH [/]
+          C_ELEMENT [b]
+  info: union, node 2
+  alts: 2
+    alt 0: node 3
+    steps: 1
+      0: node 1, child::name name 'a'
+    alt 1: node 8
+    steps: none
+main: status: zero

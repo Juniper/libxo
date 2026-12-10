@@ -1,0 +1,49 @@
+#
+# Parse tree views (xo_eval_expr_info, xo_eval_union_alts,
+# xo_eval_path_steps).  "v" parses an expression, prints its tree,
+# its kind, its alternatives and each alternative's steps.
+#
+
+# Test 1: kinds
+v 'lit'
+v 42
+v $var
+v ($var)
+v concat(a, 'b', $c)
+v count(item)
+v a = 'x'
+v !a
+v a | b
+
+# Test 2: steps
+v item
+v a/b[c]
+v /a/b
+v /
+v //x
+v a//b[1]
+v /a/@b
+v ns:a/@ns:b
+v ns:*/@ns:*
+v *
+v @x
+v .
+v ..
+v text()
+v a/node()
+v comment()
+v processing-instruction('pi')
+v child::a/ancestor::b
+v a[b][2]
+v ./a
+
+# Test 3: primary bases have no steps
+v $v/a
+v ($v)/a
+v f()/a
+v $v[1]
+
+# Test 4: unions
+v a | /b/c | //d[1]
+v (a | b)
+v a | $v/b

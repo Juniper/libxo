@@ -1,0 +1,68 @@
+<doc><list><item n="1">one</item><item n="2">two</item><item n="3">three</item><item n="4">four</item></list><chapter><title>c1</title><section><title>s1</title><para>p1</para><para>p2</para></section><para>p3</para></chapter><appendix><div><para>a1</para><div><para>a2</para></div></div><title>app</title></appendix><verse action="call">v1</verse><verse action="out">v2</verse><foo><bar>b1</bar><bar>b2</bar><bar>b3</bar></foo><row><id>0432</id></row><row><id>17</id></row></doc>
+%%
+#
+# Match patterns (xo_eval_compile_pattern) against their text
+# rewrites, as libpin builds them (pin_match_xpath): the last step is
+# tested on self, each step to its left on the parent ("/") or an
+# ancestor ("//"), and an absolute pattern's first step must have no
+# element parent.  A positional predicate is tested by selecting the
+# step from the parent.  Each line gives the node ids each one
+# matches, and whether they agree.
+#
+# Names and node tests
+match item ;; boolean(self::item)
+match * ;; boolean(self::*)
+match text() ;; boolean(self::text())
+match node() ;; boolean(self::node())
+match child::para ;; boolean(self::para)
+match / ;; not(parent::node())
+# Absolute patterns
+match /doc ;; boolean(self::doc[not(parent::*)])
+match /list ;; boolean(self::list[not(parent::*)])
+match /doc/list/item ;; boolean(self::item/parent::list/parent::doc[not(parent::*)])
+match /* ;; boolean(self::*[not(parent::*)])
+match //para ;; boolean(self::para)
+match //row[id = '0432'] ;; boolean(self::row[id = '0432'])
+# Parent steps
+match list/item ;; boolean(self::item/parent::list)
+match chapter/title ;; boolean(self::title/parent::chapter)
+match section/para ;; boolean(self::para/parent::section)
+match item/text() ;; boolean(self::text()/parent::item)
+match doc/*/title ;; boolean(self::title/parent::*/parent::doc)
+# Ancestor steps
+match appendix//para ;; boolean(self::para/ancestor::appendix)
+match chapter//title ;; boolean(self::title/ancestor::chapter)
+match doc//div/para ;; boolean(self::para/parent::div/ancestor::doc)
+match div//div/para ;; boolean(self::para/parent::div/ancestor::div)
+match /doc//section/para ;; boolean(self::para/parent::section/ancestor::doc[not(parent::*)])
+# Boolean predicates
+match verse[@action = 'call'] ;; boolean(self::verse[@action = 'call'])
+match verse[@action = 'out'] ;; boolean(self::verse[@action = 'out'])
+match item[@n] ;; boolean(self::item[@n])
+match chapter[section]/para ;; boolean(self::para/parent::chapter[section])
+match *[starts-with(., 'p')] ;; boolean(self::*[starts-with(., 'p')])
+match row[id = '0432'] ;; boolean(self::row[id = '0432'])
+match para[not(../title = 's1')] ;; boolean(self::para[not(../title = 's1')])
+# Positional predicates
+match item[1] ;; boolean(self::item[count(. | ../item[1]) = count(../item[1])])
+match item[last()] ;; boolean(self::item[count(. | ../item[last()]) = count(../item[last()])])
+match item[position() mod 2 = 1] ;; boolean(self::item[count(. | ../item[position() mod 2 = 1]) = count(../item[position() mod 2 = 1])])
+match item[position() > 1] ;; boolean(self::item[count(. | ../item[position() > 1]) = count(../item[position() > 1])])
+match foo/bar[last() = 3] ;; boolean(self::bar[count(. | ../bar[last() = 3]) = count(../bar[last() = 3])]/parent::foo)
+match para[1] ;; boolean(self::para[count(. | ../para[1]) = count(../para[1])])
+match item[@n > 1][2] ;; boolean(self::item[count(. | ../item[@n > 1][2]) = count(../item[@n > 1][2])])
+match bar[2]/text() ;; boolean(self::text()/parent::bar[count(. | ../bar[2]) = count(../bar[2])])
+match item[string-length(.) - 2] ;; boolean(self::item[count(. | ../item[string-length(.) - 2]) = count(../item[string-length(.) - 2])])
+# Unions (each alternative, or-ed in the rewrite)
+match list | foo ;; boolean(self::list) or boolean(self::foo)
+match chapter/title | appendix/title ;; boolean(self::title/parent::chapter) or boolean(self::title/parent::appendix)
+match item[1] | bar[last()] ;; boolean(self::item[count(. | ../item[1]) = count(../item[1])]) or boolean(self::bar[count(. | ../bar[last()]) = count(../bar[last()])])
+# Refused: not a child-axis step (the rewrite refuses these too)
+match @n
+match item/@n
+match ancestor::list
+match $v/item
+# A predicate compiles from its own node (xo_eval_compile's root):
+# each node that passes item's predicates, as the context
+pred item[@n > 2][. = 'four']
+pred list/item[starts-with(., 't')]

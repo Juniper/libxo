@@ -1,0 +1,46 @@
+<one>
+  <two>4</two>
+  <output>yes</output>
+</one>
+<one>
+  <two>4</two>
+  <output>yes</output>
+</one>
+<top>
+  <item>
+    <name n="2">yes</name>
+  </item>
+</top>
+<top>
+  <item>
+    <name n="2">yes</name>
+  </item>
+</top>
+<a>
+  <c>
+  </c>
+</a>
+<a>
+  <c>
+  </c>
+</a>
+<data>
+  <other>yes</other>
+  <other>yes</other>
+  <a>
+    <b>1</b>
+  </a>
+  <c>
+    <d>
+      <e>x</e>
+    </d>
+  </c>
+  <a>
+    <b>1</b>
+  </a>
+  <c>
+    <d>
+      <e>x</e>
+    </d>
+  </c>
+</data>
