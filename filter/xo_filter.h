@@ -188,13 +188,17 @@ typedef uint8_t xo_eval_axis_t;
 #define XO_AXIS_FOLLOWING_SIBLING	9
 #define XO_AXIS_PRECEDING_SIBLING	10
 
-/* Node tests for xfdo_step */
+/*
+ * Node tests for xfdo_step.  XO_NTEST_PI is only reported by
+ * xo_eval_path_steps; the evaluator doesn't pass it to xfdo_step.
+ */
 typedef uint8_t xo_eval_ntest_t;
 #define XO_NTEST_NAME	1	/* A name */
 #define XO_NTEST_STAR	2	/* "*" */
 #define XO_NTEST_TEXT	3	/* "text()" */
 #define XO_NTEST_NODE	4	/* "node()" */
 #define XO_NTEST_COMMENT 5	/* "comment()" */
+#define XO_NTEST_PI	6	/* "processing-instruction()" */
 
 /*
  * The XPath context for xo_eval_prog_run_ctx and xo_eval_prog_run_nodes:
@@ -534,6 +538,18 @@ int xo_filter_walk_add_with_action_priority (xo_handle_t *xop, xo_filter_t *xfp,
 					     double priority, int16_t import_prec);
 
 /*
+ * Like xo_filter_walk_add_with_action_priority, but for a pattern
+ * that's already parsed: 'alt' is a node in 'src_xdp' (one alternative
+ * from xo_eval_union_alts, or a whole union).  The tree is copied into
+ * the filter's own parse data, so 'src_xdp' can be the filter's own or
+ * another's, and needn't outlive the call.
+ */
+int
+xo_filter_add_parsed (xo_handle_t *xop, xo_filter_t *xfp,
+		      struct xo_xparse_data_s *src_xdp, ssize_t alt,
+		      uint32_t action, double priority, int16_t import_prec);
+
+/*
  * Return the action id recorded when the last XO_STATUS_FULL status was
  * computed.  Valid to call immediately after xo_filter_walk_status returns
  * XO_STATUS_FULL.  Returns 0 if no action was attached to the matched node.
@@ -756,6 +772,95 @@ typedef int (*xo_eval_walk_func_t)(void *opaque, const xo_eval_walk_t *xewp);
 int
 xo_eval_walk (struct xo_xparse_data_s *xdp, ssize_t root,
 	      xo_eval_walk_func_t fn, void *opaque);
+
+/*
+ * Read-only views of a parse tree, so a caller can ask what an
+ * expression is without scanning its text.  Node ids belong to the
+ * parse data the expression was parsed into, and the strings returned
+ * point into it, so they last as long as it does.
+ *
+ * xo_eval_expr_info:
+ *   Fill in *xexp with the kind of the expression at 'root', seen
+ *   through parentheses.  xex_node is the node the kind was taken
+ *   from.  For a literal, xex_name is its value (no quotes); for a
+ *   variable, its name (no "$"); for a call, the function's name, as
+ *   written, with its argument count in xex_argc.  A path is a
+ *   location path, a lone step ("@x", "."), or a path or filter
+ *   expression with a primary base ("$v/a", "f()[1]").  Returns -1 for
+ *   a bad root, else 0.
+ *
+ * xo_eval_union_alts:
+ *   Store up to 'max' alternatives of the union at 'root' in 'ids' and
+ *   return the number there are, which may be more than 'max'.  An
+ *   expression that isn't a union is its own single alternative.
+ *
+ * xo_eval_path_steps:
+ *   Describe the location path at 'path' (a C_PATH or a lone step),
+ *   storing up to 'max' steps in 'steps' and returning the number
+ *   there are.  *absp says the path starts at the root, with "/" or
+ *   "//".  A "//" isn't a step: XESF_DESCENDANT marks the step after
+ *   it.  A name is split at its prefix ("ns:a" gives xes_prefix "ns",
+ *   xes_prefix_len 2, xes_name "a").  Returns -1 for a path with a
+ *   primary base ("$v/a", "(a|b)/c") or a step we can't describe.
+ */
+typedef uint8_t xo_eval_kind_t;
+#define XO_EKIND_OTHER		0 /* Anything else (operators, ...) */
+#define XO_EKIND_LITERAL	1 /* A quoted string */
+#define XO_EKIND_NUMBER		2 /* A number */
+#define XO_EKIND_VARIABLE	3 /* A variable reference */
+#define XO_EKIND_PATH		4 /* A location path or path expression */
+#define XO_EKIND_CALL		5 /* A function call */
+#define XO_EKIND_UNION		6 /* A union of alternatives */
+
+typedef struct xo_eval_expr_info_s {
+    xo_eval_kind_t xex_kind;	/* XO_EKIND_* */
+    int xex_argc;		/* Argument count (CALL) */
+    const char *xex_name;	/* Literal, variable or function name */
+    ssize_t xex_node;		/* Node the kind was taken from */
+} xo_eval_expr_info_t;
+
+typedef uint8_t xo_xesf_flags_t;
+#define XESF_DESCENDANT	(1<<0)	/* A "//" comes before this step */
+
+typedef struct xo_eval_step_s {
+    ssize_t xes_node;		/* The step's node */
+    xo_eval_axis_t xes_axis;	/* XO_AXIS_* */
+    xo_eval_ntest_t xes_ntest;	/* XO_NTEST_* */
+    xo_xesf_flags_t xes_flags;	/* XESF_* */
+    const char *xes_prefix;	/* Namespace prefix, or NULL */
+    size_t xes_prefix_len;	/* Length of xes_prefix */
+    const char *xes_name;	/* Local name (NTEST_NAME), or NULL */
+    ssize_t xes_pred;		/* First predicate, or 0 */
+    int xes_pred_count;		/* Number of predicates */
+} xo_eval_step_t;
+
+int
+xo_eval_expr_info (struct xo_xparse_data_s *xdp, ssize_t root,
+		   xo_eval_expr_info_t *xexp);
+
+ssize_t
+xo_eval_union_alts (struct xo_xparse_data_s *xdp, ssize_t root,
+		    ssize_t *ids, ssize_t max);
+
+ssize_t
+xo_eval_path_steps (struct xo_xparse_data_s *xdp, ssize_t path,
+		    xo_eval_step_t *steps, ssize_t max, int *absp);
+
+/*
+ * xo_eval_compile_pattern:
+ *   Compile the match pattern alternative at 'alt' (one alternative;
+ *   split a union with xo_eval_union_alts) into a program that tests
+ *   the context node, giving a boolean.  Steps are matched from the
+ *   last one up through the node's ancestors; a "//" between steps
+ *   tries each ancestor.  An absolute pattern ("/a/b") requires the
+ *   first step's node to have no element parent.  Only child-axis
+ *   steps with a name, "*", text(), node() or comment() test are
+ *   supported.  Needs a backend with node-set ops (xfdo_step).
+ *   Returns NULL on failure, reported through (dp, ops).
+ */
+xo_eval_prog_t *
+xo_eval_compile_pattern (struct xo_xparse_data_s *xdp, ssize_t alt,
+			 xo_filter_data_t *dp, xo_filter_data_ops_t *ops);
 
 char *
 xo_eval_prog_run_simple (xo_handle_t *xop, xo_filter_t *xfp,

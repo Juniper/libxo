@@ -1697,29 +1697,22 @@ xo_filter_check_paths (xo_filter_t *xfp, xo_xparse_data_t *xdp,
 }
 
 /*
- * Core implementation: parse an XPath expression string and recompile the
- * trie for the given filter.  Called by both xo_filter_op_add_one (which
- * looks up xfp from xop) and xo_filter_walk_add (which already has xfp).
+ * Check the paths added to xd_paths[] since 'start', record their
+ * action, priority and import precedence, and rebuild the trie.  A
+ * refused path drops every path from 'start' on.  'rc' is the result
+ * of adding them (nonzero means they failed already).
  */
 static int
-xo_filter_compile_xpath_action_priority (xo_handle_t *xop, xo_filter_t *xfp,
-					 const char *input, uint32_t action,
-					 double priority, int16_t import_prec)
+xo_filter_install_paths (xo_handle_t *xop, xo_filter_t *xfp,
+			 xo_xparse_data_t *xdp, uint32_t start, int rc,
+			 uint32_t action, double priority, int16_t import_prec)
 {
-    xo_xparse_data_t *xdp = xo_filter_xparse_data(xop, xfp);
-    if (xdp == NULL)
-	return -1;
-
     int *unsupported = xfp->xf_unsupported_tokens;
 
-    int start = xdp->xd_paths_cur;
-    xo_xparse_set_unsupported_tokens(xdp, unsupported);
-
-    int rc = xo_xparse_parse_string(xop, xdp, input, M_PARSE_FULL);
     if (rc == 0)
 	rc = xo_xpath_feature_warn_since(NULL, xdp, start, unsupported, "");
     if (rc == 0)
-	rc = xo_filter_check_paths(xfp, xdp, (uint32_t) start);
+	rc = xo_filter_check_paths(xfp, xdp, start);
     if (rc) {
 	/* Drop the refused paths, so the next compile doesn't see them */
 	xdp->xd_paths_cur = start;
@@ -1766,7 +1759,7 @@ xo_filter_compile_xpath_action_priority (xo_handle_t *xop, xo_filter_t *xfp,
     }
 
     /* Record the action/priority/import-precedence for each new path */
-    for (uint32_t i = (uint32_t) start; i < xdp->xd_paths_cur; i++) {
+    for (uint32_t i = start; i < xdp->xd_paths_cur; i++) {
 	xfp->xf_path_actions[i] = action;
 	xfp->xf_path_priorities[i] = priority;
 	xfp->xf_path_import_precs[i] = import_prec;
@@ -1788,6 +1781,56 @@ xo_filter_compile_xpath_action_priority (xo_handle_t *xop, xo_filter_t *xfp,
     }
 
     return 0;
+}
+
+/*
+ * Core implementation: parse an XPath expression string and recompile the
+ * trie for the given filter.  Called by both xo_filter_op_add_one (which
+ * looks up xfp from xop) and xo_filter_walk_add (which already has xfp).
+ */
+static int
+xo_filter_compile_xpath_action_priority (xo_handle_t *xop, xo_filter_t *xfp,
+					 const char *input, uint32_t action,
+					 double priority, int16_t import_prec)
+{
+    xo_xparse_data_t *xdp = xo_filter_xparse_data(xop, xfp);
+    if (xdp == NULL)
+	return -1;
+
+    uint32_t start = xdp->xd_paths_cur;
+    xo_xparse_set_unsupported_tokens(xdp, xfp->xf_unsupported_tokens);
+
+    int rc = xo_xparse_parse_string(xop, xdp, input, M_PARSE_FULL);
+
+    return xo_filter_install_paths(xop, xfp, xdp, start, rc, action,
+				   priority, import_prec);
+}
+
+/*
+ * Add a pattern that is already parsed: copy the tree at 'alt' in
+ * 'src_xdp' into the filter's own parse data, then treat it as
+ * xo_filter_compile_xpath_action_priority treats a parsed string.
+ * The unsupported features are checked on the copy, since no lexer
+ * sees them.
+ */
+int
+xo_filter_add_parsed (xo_handle_t *xop, xo_filter_t *xfp,
+		      struct xo_xparse_data_s *src_xdp, ssize_t alt,
+		      uint32_t action, double priority, int16_t import_prec)
+{
+    if (xfp == NULL || src_xdp == NULL || alt <= 0)
+	return -1;
+
+    xo_xparse_data_t *xdp = xo_filter_xparse_data(xop, xfp);
+    uint32_t start = xdp->xd_paths_cur;
+    int rc = -1;
+
+    xo_xparse_node_id_t id = xo_xparse_copy_tree(xdp, src_xdp, alt);
+    if (id)
+	rc = xo_xparse_results(xdp, id);
+
+    return xo_filter_install_paths(xop, xfp, xdp, start, rc, action,
+				   priority, import_prec);
 }
 
 static int
@@ -5890,6 +5933,10 @@ xo_eval (xo_handle_t *xop, xo_filter_t *xfp, xo_tframe_t *framep,
 					  missing */
 #define XEIF_STEP		(1<<1) /* Location step (xo_eval_ns_step) */
 #define XEIF_FILTER		(1<<2) /* Filter-expression predicates */
+#define XEIF_PATTERN		(1<<3) /* Pattern head (xo_eval_pattern_run) */
+#define XEIF_PAT_ROOTED		(1<<4) /* Pattern's first step is a root child */
+#define XEIF_PAT_DESC		(1<<5) /* A "//" comes before this step */
+#define XEIF_PAT_POS		(1<<6) /* Predicates need the step's position */
 
 typedef struct xo_eval_instr_s {
     xo_eval_fn_t xei_fn;	  /* Operation to perform */
@@ -6403,16 +6450,9 @@ xo_eval_axis_is_reverse (xo_eval_axis_t axis)
 	    || axis == XO_AXIS_PRECEDING_SIBLING);
 }
 
-/*
- * Find the axis, node test and name for a location step, and its
- * first predicate.  An explicit axis ("ancestor::x") is the first
- * node of the step's contents, ahead of the predicates.  Returns -1
- * for a step we can't evaluate.
- */
-static int
-xo_eval_step_info (xo_xparse_data_t *xdp, xo_xparse_node_t *xnp,
-		    xo_eval_axis_t *axisp, xo_eval_ntest_t *ntestp,
-		    const char **namep, xo_xparse_node_id_t *predp)
+/* Return the axis named 'name', or 0 for one we don't support */
+static xo_eval_axis_t
+xo_eval_axis_lookup (const char *name)
 {
     static const struct {
 	const char *xa_name;
@@ -6430,6 +6470,25 @@ xo_eval_step_info (xo_xparse_data_t *xdp, xo_xparse_node_t *xnp,
 	{ "preceding-sibling", XO_AXIS_PRECEDING_SIBLING },
 	{ NULL, 0 }
     };
+
+    for (int i = 0; axes[i].xa_name; i++)
+	if (xo_streq(axes[i].xa_name, name))
+	    return axes[i].xa_axis;
+
+    return 0;
+}
+
+/*
+ * Find the axis, node test and name for a location step, and its
+ * first predicate.  An explicit axis ("ancestor::x") is the first
+ * node of the step's contents, ahead of the predicates.  Returns -1
+ * for a step we can't evaluate.
+ */
+static int
+xo_eval_step_info (xo_xparse_data_t *xdp, xo_xparse_node_t *xnp,
+		    xo_eval_axis_t *axisp, xo_eval_ntest_t *ntestp,
+		    const char **namep, xo_xparse_node_id_t *predp)
+{
     xo_xparse_node_id_t pred = xnp->xn_contents;
     const char *axis_name = NULL;
 
@@ -6494,16 +6553,9 @@ xo_eval_step_info (xo_xparse_data_t *xdp, xo_xparse_node_t *xnp,
 	return -1;
 
     if (axis_name) {
-	int i;
-
-	for (i = 0; axes[i].xa_name; i++)
-	    if (xo_streq(axes[i].xa_name, axis_name))
-		break;
-
-	if (axes[i].xa_name == NULL)
+	axis = xo_eval_axis_lookup(axis_name);
+	if (axis == 0)
 	    return -1;
-
-	axis = axes[i].xa_axis;
     }
 
     *axisp = axis;
@@ -7123,6 +7175,373 @@ xo_eval_compile (xo_xparse_data_t *xdp, xo_xparse_node_id_t root,
     }
 
     return prog;
+}
+
+static xo_xparse_node_id_t
+xo_eval_unparen (xo_xparse_data_t *xdp, xo_xparse_node_id_t id);
+
+/*
+ * Compiling match patterns.  A pattern is a test of a node, not a
+ * path to select from: "a/b[c]" matches a node that is a "b" with a
+ * "c" child and whose parent is an "a".  xo_eval_compile_pattern
+ * builds a program whose head (XEIF_PATTERN) runs the whole match,
+ * followed by one instruction per step, last step first, each with
+ * its predicates as sub-programs.  xo_eval_pattern_run walks the
+ * steps from the node up through its ancestors, trying each ancestor
+ * in turn where a "//" separates two steps.
+ *
+ * A step's predicates usually see the node alone (position and size
+ * 1), which is cheap.  A predicate that may use the node's position
+ * (a number, position(), last(), or an expression we can't show to
+ * be non-numeric) is run the way the step would select from the
+ * node's parent instead, and the node must be among the result.
+ */
+
+/* Return TRUE if the expression at 'id' calls position() or last() */
+static int
+xo_eval_pattern_uses_position (xo_xparse_data_t *xdp, xo_xparse_node_id_t id)
+{
+    for ( ; id; id = xo_xparse_node(xdp, id)->xn_next) {
+	xo_xparse_node_t *xnp = xo_xparse_node(xdp, id);
+
+	if (xnp->xn_type == T_FUNCTION_NAME) {
+	    const char *name = xo_xparse_str(xdp, xnp->xn_str);
+	    if (name && (xo_streq(name, "position") || xo_streq(name, "last")))
+		return TRUE;
+	}
+
+	if (xo_eval_pattern_uses_position(xdp, xnp->xn_contents))
+	    return TRUE;
+    }
+
+    return FALSE;
+}
+
+/*
+ * Return TRUE if the predicate expression at 'id' can't give a number,
+ * so its result is a test of the node alone.  We only know this for
+ * a few kinds of expressions; anything else counts as positional.
+ */
+static int
+xo_eval_pattern_pred_simple (xo_xparse_data_t *xdp, xo_xparse_node_id_t id)
+{
+    static const char *funcs[] = {
+	"not", "true", "false", "boolean", "lang", "contains",
+	"starts-with", "ends-with", "string", "concat", "normalize-space",
+	"substring", "substring-before", "substring-after", "translate",
+	"name", "local-name", "namespace-uri", "generate-id", "current",
+	"key", "id", NULL
+    };
+
+    id = xo_eval_unparen(xdp, id);
+    xo_xparse_node_t *xnp = xo_xparse_node(xdp, id);
+
+    switch (xnp->xn_type) {
+    case L_EQUALS:
+    case L_DEQUALS:
+    case L_NOTEQUALS:
+    case L_LESS:
+    case L_LESSEQ:
+    case L_GRTR:
+    case L_GRTREQ:
+    case K_AND:
+    case K_OR:
+    case L_DAMPER:
+    case L_DVBAR:
+    case C_NOT:
+    case C_PATH:
+    case C_UNION:
+    case T_QUOTED:
+	break;
+
+    case T_FUNCTION_NAME:;
+	const char *name = xo_xparse_str(xdp, xnp->xn_str);
+	int i;
+
+	for (i = 0; funcs[i]; i++)
+	    if (name && xo_streq(funcs[i], name))
+		break;
+
+	if (funcs[i] == NULL)
+	    return FALSE;
+	break;
+
+    default:
+	if (!xo_eval_is_step_type(xnp->xn_type))
+	    return FALSE;
+	break;
+    }
+
+    return !xo_eval_pattern_uses_position(xdp, xnp->xn_contents);
+}
+
+/*
+ * Compile the pattern alternative at 'alt' (see above).  Returns NULL
+ * for something we can't match: a union (pass each alternative), a
+ * path from a variable or call, or a step other than a child-axis
+ * element, "*", text(), node() or comment() test.
+ */
+xo_eval_prog_t *
+xo_eval_compile_pattern (xo_xparse_data_t *xdp, xo_xparse_node_id_t alt,
+			 xo_filter_data_t *dp, xo_filter_data_ops_t *ops)
+{
+    xo_eval_compile_fail_line = 0;
+    xo_eval_compile_fail_col = 0;
+
+    if (ops == NULL || !xo_eval_has_steps(ops)) {
+	xo_eval_compile_fail(dp, ops, xdp, alt,
+			      "match patterns need node-set data ops");
+	return NULL;
+    }
+
+    int abs;
+    ssize_t count = xo_eval_path_steps(xdp, alt, NULL, 0, &abs);
+    if (count < 0 || (count == 0 && !abs)) {
+	xo_eval_compile_fail(dp, ops, xdp, alt,
+			      "unsupported match pattern");
+	return NULL;
+    }
+
+    xo_eval_step_t *steps = alloca((count + 1) * sizeof(*steps));
+    (void) xo_eval_path_steps(xdp, alt, steps, count, &abs);
+
+    for (ssize_t i = 0; i < count; i++) {
+	xo_eval_step_t *xesp = &steps[i];
+
+	if (xesp->xes_axis != XO_AXIS_CHILD
+		|| xesp->xes_ntest == XO_NTEST_PI) {
+	    xo_eval_compile_fail(dp, ops, xdp, xesp->xes_node,
+				  "unsupported step in match pattern (%s)",
+				  xo_xparse_fancy_token_name(
+				      xo_xparse_node_type(xdp,
+							  xesp->xes_node)));
+	    return NULL;
+	}
+    }
+
+    xo_eval_prog_t *prog = xo_realloc(NULL, sizeof(*prog));
+    if (prog == NULL)
+	return NULL;
+
+    bzero(prog, sizeof(*prog));
+
+    int flags = XEIF_PATTERN;
+    if (abs && (count == 0 || !(steps[0].xes_flags & XESF_DESCENDANT)))
+	flags |= XEIF_PAT_ROOTED;
+
+    if (xo_eval_prog_emit(prog, NULL, alt, 0, flags) < 0)
+	goto fail;
+
+    for (ssize_t i = count - 1; i >= 0; i--) {
+	xo_eval_step_t *xesp = &steps[i];
+
+	flags = 0;
+	if (i > 0 && (xesp->xes_flags & XESF_DESCENDANT))
+	    flags |= XEIF_PAT_DESC;
+
+	for (xo_xparse_node_id_t pred = xesp->xes_pred;
+		xo_xparse_node_type(xdp, pred) == C_PREDICATE;
+		pred = xo_xparse_node(xdp, pred)->xn_next) {
+	    xo_xparse_node_id_t expr = xo_xparse_node_contents(xdp, pred);
+	    if (!xo_eval_pattern_pred_simple(xdp, expr))
+		flags |= XEIF_PAT_POS;
+	}
+
+	int idx = xo_eval_prog_emit(prog, NULL, xesp->xes_node, 0, flags);
+	if (idx < 0)
+	    goto fail;
+
+	if (xo_eval_compile_predicates(prog, xdp, idx, xesp->xes_pred,
+				       dp, ops) < 0)
+	    goto fail;
+    }
+
+    return prog;
+
+ fail:
+    xo_eval_prog_destroy(prog);
+    return NULL;
+}
+
+/*
+ * Find the node on 'axis' from 'node' that passes 'ntest'; for
+ * PARENT, that's the parent, if it passes.  Returns TRUE and sets
+ * *foundp if there's one, FALSE if not, and -1 on failure.
+ */
+static int
+xo_eval_pattern_axis (xo_filter_t *xfp, xo_eval_node_t node,
+		      xo_eval_axis_t axis, xo_eval_ntest_t ntest,
+		      const char *name, xo_eval_node_t *foundp)
+{
+    xo_filter_data_ops_t *ops = xfp->xf_ops;
+    xo_eval_ns_t ns = ops->xfdo_ns_alloc(xfp->xf_data);
+    if (ns == 0)
+	return -1;
+
+    ssize_t len = name ? (ssize_t) strlen(name) : 0;
+    int rc = ops->xfdo_step(xfp->xf_data, node, axis, ntest, name, len, ns);
+    if (rc == 0) {
+	rc = (ops->xfdo_ns_count(xfp->xf_data, ns) > 0) ? TRUE : FALSE;
+	if (rc && foundp)
+	    *foundp = ops->xfdo_ns_get(xfp->xf_data, ns, 0);
+    }
+
+    ops->xfdo_ns_free(xfp->xf_data, ns);
+    return rc;
+}
+
+/*
+ * Test 'node' against the single step at 'xip': its node test and its
+ * predicates.  Returns TRUE, FALSE, or -1 on failure.
+ */
+static int
+xo_eval_pattern_step (xo_handle_t *xop, xo_filter_t *xfp,
+		      xo_xparse_data_t *xdp, xo_eval_prog_t *prog,
+		      xo_eval_instr_t *xip, int indent, xo_eval_node_t node)
+{
+    xo_filter_data_ops_t *ops = xfp->xf_ops;
+    xo_xparse_node_t *xnp = xo_xparse_node(xdp, xip->xei_node);
+    xo_eval_axis_t axis;
+    xo_eval_ntest_t ntest;
+    const char *name;
+    xo_xparse_node_id_t pred;
+    int rc;
+
+    if (xo_eval_step_info(xdp, xnp, &axis, &ntest, &name, &pred) < 0)
+	return -1;
+
+    if (!(xip->xei_flags & XEIF_PAT_POS)) {
+	rc = xo_eval_pattern_axis(xfp, node, XO_AXIS_SELF, ntest, name, NULL);
+	if (rc <= 0 || xip->xei_nsub == 0)
+	    return rc;
+
+	xo_eval_nlist_t list = { NULL, 0, 0 };
+
+	if (xo_eval_nlist_append(&list, node) < 0)
+	    return -1;
+
+	xo_eval_ns_predicates(xop, xfp, xdp, prog, xip, indent, &list);
+	rc = (list.xnl_count > 0) ? TRUE : FALSE;
+	xo_eval_nlist_clean(&list);
+	return rc;
+    }
+
+    /* Select the step from the parent, and look for the node */
+    xo_eval_node_t parent;
+
+    rc = xo_eval_pattern_axis(xfp, node, XO_AXIS_PARENT, XO_NTEST_NODE,
+			      NULL, &parent);
+    if (rc <= 0)
+	return rc;
+
+    xo_eval_nlist_t list = { NULL, 0, 0 };
+
+    if (xo_eval_nlist_append(&list, parent) < 0)
+	return -1;
+
+    xo_eval_value_t input = xo_eval_nlist_value(xfp, &list);
+    xo_eval_nlist_clean(&list);
+    if (input.xev_type != C_NODESET)
+	return -1;
+
+    xo_eval_value_t found = xo_eval_ns_step(xop, xfp, xdp, prog, xip,
+					    indent, input);
+    xo_eval_value_free(xfp, input);
+
+    if (found.xev_type != C_NODESET) {
+	xo_eval_value_free(xfp, found);
+	return -1;
+    }
+
+    xo_eval_ns_t ns = (xo_eval_ns_t) found.xev_uint64;
+    uint32_t count = ops->xfdo_ns_count(xfp->xf_data, ns);
+
+    rc = FALSE;
+    for (uint32_t i = 0; i < count; i++) {
+	if (ops->xfdo_ns_get(xfp->xf_data, ns, i) == node) {
+	    rc = TRUE;
+	    break;
+	}
+    }
+
+    xo_eval_value_free(xfp, found);
+    return rc;
+}
+
+/*
+ * Match 'node' against the pattern's steps from 'pc' (the step
+ * instruction) to the first step.  Returns TRUE, FALSE, or -1.
+ */
+static int
+xo_eval_pattern_match (xo_handle_t *xop, xo_filter_t *xfp,
+		       xo_xparse_data_t *xdp, xo_eval_prog_t *prog,
+		       uint32_t pc, int indent, xo_eval_node_t node)
+{
+    xo_eval_instr_t *xip = &prog->xep_instr[pc];
+    xo_eval_node_t parent;
+    int rc;
+
+    rc = xo_eval_pattern_step(xop, xfp, xdp, prog, xip, indent, node);
+    if (rc <= 0)
+	return rc;
+
+    if (pc + 1 >= prog->xep_count) {	/* The pattern's first step */
+	if (!(prog->xep_instr[0].xei_flags & XEIF_PAT_ROOTED))
+	    return TRUE;
+
+	/* The parent must not be an element, as with "not(parent::*)" */
+	rc = xo_eval_pattern_axis(xfp, node, XO_AXIS_PARENT, XO_NTEST_STAR,
+				  NULL, NULL);
+	return (rc < 0) ? rc : !rc;
+    }
+
+    for (;;) {
+	rc = xo_eval_pattern_axis(xfp, node, XO_AXIS_PARENT, XO_NTEST_NODE,
+				  NULL, &parent);
+	if (rc <= 0)
+	    return rc;
+
+	rc = xo_eval_pattern_match(xop, xfp, xdp, prog, pc + 1, indent,
+				   parent);
+	if (rc != FALSE || !(xip->xei_flags & XEIF_PAT_DESC))
+	    return rc;
+
+	node = parent;		/* Try the next ancestor */
+    }
+}
+
+/*
+ * Run a pattern program (XEIF_PATTERN) on the context node, giving a
+ * boolean.
+ */
+static xo_eval_value_t
+xo_eval_pattern_run (xo_handle_t *xop, xo_filter_t *xfp,
+		     xo_xparse_data_t *xdp, xo_eval_prog_t *prog, int indent)
+{
+    xo_eval_ctx_t saved = xfp->xf_ctx;
+    xo_eval_node_t node = saved.xec_node;
+    int rc;
+
+    if (xfp->xf_ops == NULL || !xo_eval_has_steps(xfp->xf_ops)) {
+	xo_eval_fail(xfp, "filter: match pattern without node-set ops");
+	return xo_eval_value_invalid();
+    }
+
+    if (prog->xep_count == 1) {
+	/* "/": the node has no parent */
+	rc = xo_eval_pattern_axis(xfp, node, XO_AXIS_PARENT, XO_NTEST_NODE,
+				  NULL, NULL);
+	if (rc >= 0)
+	    rc = !rc;
+    } else
+	rc = xo_eval_pattern_match(xop, xfp, xdp, prog, 1, indent, node);
+
+    xfp->xf_ctx = saved;
+
+    if (rc < 0)
+	return xo_eval_value_invalid();
+
+    return xo_eval_value_boolean(rc);
 }
 
 /*
@@ -7873,6 +8292,231 @@ xo_eval_walk (xo_xparse_data_t *xdp, xo_xparse_node_id_t root,
     return xo_eval_walk_node(xdp, root, fn, opaque);
 }
 
+/* Return the node 'id', seen through parentheses */
+static xo_xparse_node_id_t
+xo_eval_unparen (xo_xparse_data_t *xdp, xo_xparse_node_id_t id)
+{
+    for (;;) {
+	xo_xparse_node_t *xnp = xo_xparse_node(xdp, id);
+	if (xnp->xn_type != C_EXPR || xnp->xn_contents == 0)
+	    return id;
+
+	if (xo_xparse_node(xdp, xnp->xn_contents)->xn_next)
+	    return id;
+
+	id = xnp->xn_contents;
+    }
+}
+
+int
+xo_eval_expr_info (xo_xparse_data_t *xdp, xo_xparse_node_id_t root,
+		   xo_eval_expr_info_t *xexp)
+{
+    bzero(xexp, sizeof(*xexp));
+
+    if (root <= 0 || root > xdp->xd_last_node)
+	return -1;
+
+    xo_xparse_node_id_t id = xo_eval_unparen(xdp, root);
+    xo_xparse_node_t *xnp = xo_xparse_node(xdp, id);
+    xo_xparse_token_t type = xnp->xn_type;
+
+    xexp->xex_node = id;
+
+    switch (type) {
+    case T_QUOTED:
+	xexp->xex_kind = XO_EKIND_LITERAL;
+	xexp->xex_name = xo_xparse_str(xdp, xnp->xn_str);
+	break;
+
+    case T_NUMBER:
+	xexp->xex_kind = XO_EKIND_NUMBER;
+	break;
+
+    case T_VAR:
+	xexp->xex_kind = XO_EKIND_VARIABLE;
+	xexp->xex_name = xo_eval_walk_var(xdp, id);
+	break;
+
+    case T_FUNCTION_NAME:
+	xexp->xex_kind = XO_EKIND_CALL;
+	xexp->xex_name = xo_xparse_str(xdp, xnp->xn_str);
+	for (xo_xparse_node_id_t aid = xnp->xn_contents; aid;
+		aid = xo_xparse_node(xdp, aid)->xn_next)
+	    xexp->xex_argc += 1;
+	break;
+
+    case C_UNION:
+	xexp->xex_kind = XO_EKIND_UNION;
+	break;
+
+    case C_PATH:
+	xexp->xex_kind = XO_EKIND_PATH;
+	break;
+
+    default:
+	if (xo_eval_is_step_type(type))
+	    xexp->xex_kind = XO_EKIND_PATH;
+	break;
+    }
+
+    return 0;
+}
+
+ssize_t
+xo_eval_union_alts (xo_xparse_data_t *xdp, xo_xparse_node_id_t root,
+		    xo_xparse_node_id_t *ids, ssize_t max)
+{
+    if (root <= 0 || root > xdp->xd_last_node)
+	return -1;
+
+    xo_xparse_node_id_t id = xo_eval_unparen(xdp, root);
+    if (xo_xparse_node_type(xdp, id) != C_UNION) {
+	if (max > 0)
+	    ids[0] = id;
+	return 1;
+    }
+
+    ssize_t count = 0;
+
+    for (id = xo_xparse_node_contents(xdp, id); id;
+	    id = xo_xparse_node(xdp, id)->xn_next) {
+	if (count < max)
+	    ids[count] = id;
+	count += 1;
+    }
+
+    return count;
+}
+
+/*
+ * Fill in 'xesp' for the step at 'id'.  Returns -1 for a step we
+ * can't describe.
+ */
+static int
+xo_eval_step_describe (xo_xparse_data_t *xdp, xo_xparse_node_id_t id,
+		       xo_eval_step_t *xesp)
+{
+    xo_xparse_node_t *xnp = xo_xparse_node(xdp, id);
+    xo_xparse_node_id_t pred;
+    const char *name = NULL;
+
+    xesp->xes_node = id;
+
+    if (xnp->xn_type == K_PROCESSING_INSTRUCTION) {
+	/* The evaluator refuses it, so it isn't in xo_eval_step_info */
+	xesp->xes_axis = XO_AXIS_CHILD;
+	xesp->xes_ntest = XO_NTEST_PI;
+
+	pred = xnp->xn_contents;
+	if (xo_xparse_node_type(xdp, pred) == T_AXIS_NAME) {
+	    xo_xparse_str_id_t sid = xo_xparse_node_str(xdp, pred);
+
+	    xesp->xes_axis = xo_eval_axis_lookup(xo_xparse_str(xdp, sid));
+	    if (xesp->xes_axis == 0)
+		return -1;
+	    pred = xo_xparse_node(xdp, pred)->xn_next;
+	}
+
+	if (xo_xparse_node_type(xdp, pred) == T_QUOTED)
+	    pred = xo_xparse_node(xdp, pred)->xn_next;
+
+    } else if (xo_eval_step_info(xdp, xnp, &xesp->xes_axis,
+				 &xesp->xes_ntest, &name, &pred) < 0)
+	return -1;
+
+    if (name) {
+	const char *cp = strchr(name, ':');
+	if (cp) {
+	    xesp->xes_prefix = name;
+	    xesp->xes_prefix_len = cp - name;
+	    name = cp + 1;
+	    if (xo_streq(name, "*")) {
+		xesp->xes_ntest = XO_NTEST_STAR;
+		name = NULL;
+	    }
+	}
+    }
+
+    xesp->xes_name = name;
+
+    if (xo_xparse_node_type(xdp, pred) == C_PREDICATE)
+	xesp->xes_pred = pred;
+
+    for ( ; xo_xparse_node_type(xdp, pred) == C_PREDICATE;
+	    pred = xo_xparse_node(xdp, pred)->xn_next)
+	xesp->xes_pred_count += 1;
+
+    return 0;
+}
+
+ssize_t
+xo_eval_path_steps (xo_xparse_data_t *xdp, xo_xparse_node_id_t path,
+		    xo_eval_step_t *steps, ssize_t max, int *absp)
+{
+    int abs = FALSE;
+    xo_xesf_flags_t flags = 0;
+    ssize_t count = 0;
+
+    if (absp)
+	*absp = FALSE;
+
+    if (path <= 0 || path > xdp->xd_last_node)
+	return -1;
+
+    xo_xparse_node_id_t id = path;
+    xo_xparse_token_t type = xo_xparse_node_type(xdp, id);
+
+    if (type == C_PATH) {
+	id = xo_xparse_node_contents(xdp, id);
+	type = xo_xparse_node_type(xdp, id);
+    }
+
+    if (type == C_ABSOLUTE) {
+	abs = TRUE;
+	id = xo_xparse_node(xdp, id)->xn_next;
+
+    } else if (type == C_DESCENDANT)
+	abs = TRUE;
+
+    for ( ; id; id = xo_xparse_node(xdp, id)->xn_next) {
+	type = xo_xparse_node_type(xdp, id);
+
+	if (type == L_SLASH)
+	    continue;
+
+	if (type == C_DESCENDANT) {
+	    flags |= XESF_DESCENDANT;
+	    continue;
+	}
+
+	if (!xo_eval_is_step_type(type) && type != K_PROCESSING_INSTRUCTION)
+	    return -1;		/* A primary base, or its predicates */
+
+	xo_eval_step_t step = { .xes_flags = flags };
+
+	if (xo_eval_step_describe(xdp, id, &step) < 0)
+	    return -1;
+
+	if (count < max)
+	    steps[count] = step;
+
+	count += 1;
+	flags = 0;
+
+	if (path == id)		/* A lone step, not a C_PATH */
+	    break;
+    }
+
+    if (flags)			/* A trailing "//" */
+	return -1;
+
+    if (absp)
+	*absp = abs;
+
+    return count;
+}
+
 void
 xo_eval_reach_set_hook (xo_xparse_data_t *xdp, const xo_eval_reach_hook_t *hookp)
 {
@@ -7919,6 +8563,12 @@ xo_eval_prog_run (xo_handle_t *xop, xo_filter_t *xfp, xo_tframe_t *framep,
 	int argc = xip->xei_argc;
 	xo_eval_value_t *argv = &stack[sp - argc];
 	xo_eval_value_t result;
+
+	if (xip->xei_flags & XEIF_PATTERN) {
+	    /* The head runs the whole pattern; the steps are its data */
+	    stack[sp++] = xo_eval_pattern_run(xop, xfp, xdp, prog, indent);
+	    break;
+	}
 
 	if (xip->xei_flags & XEIF_CHECK_MISSING) {
 	    int missing = FALSE;

@@ -1001,6 +1001,84 @@ xo_xparse_result_expr (xo_xparse_data_t *xdp, xo_xparse_node_id_t id)
 }
 
 /*
+ * Copy one string from src's string buffer into dst's.  When src and
+ * dst are the same, appending can move the buffer under the source
+ * pointer, so the string goes through a stack copy first.
+ */
+static xo_xparse_str_id_t
+xo_xparse_copy_str (xo_xparse_data_t *dst, xo_xparse_data_t *src,
+		    xo_xparse_str_id_t off)
+{
+    const char *str = xo_xparse_str(src, off);
+    if (str == NULL)
+	return 0;
+
+    size_t len = strlen(str);
+    char *cp = alloca(len + 1);
+
+    memcpy(cp, str, len + 1);
+
+    xo_buffer_t *xbp = &dst->xd_str_buf;
+    xo_off_t cur = xbp->xb_curp - xbp->xb_bufp;
+
+    if (xo_buf_append_val(xbp, cp, len + 1) == NULL)
+	return 0;
+
+    return cur;
+}
+
+xo_xparse_node_id_t
+xo_xparse_copy_tree (xo_xparse_data_t *dst, xo_xparse_data_t *src,
+		     xo_xparse_node_id_t id)
+{
+    if (xo_xparse_node(src, id) == NULL)
+	return 0;
+
+    xo_xparse_node_id_t new_id = xo_xparse_node_new(dst);
+    if (new_id == 0)
+	return 0;
+
+    /* Allocations move both buffers, so re-fetch nodes after each one */
+    xo_xparse_node_t *xnp = xo_xparse_node(src, id);
+    xo_xparse_str_id_t str = xnp->xn_str;
+    xo_xparse_node_id_t contents = xnp->xn_contents;
+    xo_xparse_node_t *newp = xo_xparse_node(dst, new_id);
+
+    newp->xn_type = xnp->xn_type;
+    newp->xn_flags = xnp->xn_flags;
+    newp->xn_line = xnp->xn_line;
+    newp->xn_col = xnp->xn_col;
+
+    if (str) {
+	xo_xparse_str_id_t new_str = xo_xparse_copy_str(dst, src, str);
+	if (new_str == 0)
+	    return 0;
+
+	xo_xparse_node(dst, new_id)->xn_str = new_str;
+    }
+
+    /* Copy the contents chain, linking each copy to the one before */
+    xo_xparse_node_id_t last = 0;
+
+    for (xo_xparse_node_id_t kid = contents; kid;
+	    kid = xo_xparse_node(src, kid)->xn_next) {
+	xo_xparse_node_id_t new_kid = xo_xparse_copy_tree(dst, src, kid);
+	if (new_kid == 0)
+	    return 0;
+
+	if (last) {
+	    xo_xparse_node(dst, last)->xn_next = new_kid;
+	    xo_xparse_node(dst, new_kid)->xn_prev = last;
+	} else
+	    xo_xparse_node(dst, new_id)->xn_contents = new_kid;
+
+	last = new_kid;
+    }
+
+    return new_id;
+}
+
+/*
  * Return TRUE if the expression at 'id' reads the context node's own
  * value, through "." or "text()".
  */

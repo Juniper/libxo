@@ -395,6 +395,16 @@ xo_xparse_results (xo_xparse_data_t *xdp, xo_xparse_node_id_t id);
 int
 xo_xparse_result_expr (xo_xparse_data_t *xdp, xo_xparse_node_id_t id);
 
+/*
+ * Copy the tree rooted at 'id' in 'src' into 'dst' (which may be the
+ * same parse data), with its strings.  The root's own next and prev
+ * are not followed, so a node from inside a chain copies alone.
+ * Returns the new root's id, or 0 on allocation failure.
+ */
+xo_xparse_node_id_t
+xo_xparse_copy_tree (xo_xparse_data_t *dst, xo_xparse_data_t *src,
+		     xo_xparse_node_id_t id);
+
 void
 xo_xparse_dump_one_node (xo_xparse_data_t *xdp, xo_xparse_node_id_t id,
 			 int indent, const char *title);
