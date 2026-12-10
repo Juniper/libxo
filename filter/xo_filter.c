@@ -5216,27 +5216,35 @@ xo_eval_func_last (XO_EVAL_ARGS)
 }
 
 /*
- * The node name() and local-name() look at: the first node of their
- * argument, or the context node when there isn't one.
+ * The node name(), local-name() and namespace-uri() look at: the
+ * first node of their argument, or the context node when there isn't
+ * one.  Returns 0 for none.
+ */
+static xo_eval_node_t
+xo_eval_name_node (XO_EVAL_ARGS, const char *fname)
+{
+    if (argc > 1) {
+	xo_eval_fail(xfp, "%s() takes at most one argument", fname);
+	return 0;
+    }
+
+    if (argc == 0)
+	return xfp->xf_ctx.xec_node;
+
+    if (argv[0].xev_type == C_NODESET)
+	return xo_eval_ns_first(xfp, argv[0]);
+
+    xo_eval_fail(xfp, "%s() needs a node-set", fname);
+    return 0;
+}
+
+/*
+ * The qualified name of the node name() and local-name() look at.
  */
 static const char *
 xo_eval_name_of (XO_EVAL_ARGS, const char *fname)
 {
-    xo_eval_node_t node;
-
-    if (argc > 1) {
-	xo_eval_fail(xfp, "%s() takes at most one argument", fname);
-	return "";
-    }
-
-    if (argc == 0) {
-	node = xfp->xf_ctx.xec_node;
-    } else if (argv[0].xev_type == C_NODESET) {
-	node = xo_eval_ns_first(xfp, argv[0]);
-    } else {
-	xo_eval_fail(xfp, "%s() needs a node-set", fname);
-	return "";
-    }
+    xo_eval_node_t node = xo_eval_name_node(XO_EVAL_PASS, fname);
 
     if (node == 0 || xfp->xf_ops->xfdo_node_name == NULL)
 	return "";
@@ -5251,6 +5259,19 @@ xo_eval_func_name (XO_EVAL_ARGS)
     const char *name = xo_eval_name_of(XO_EVAL_PASS, "name");
 
     return xo_eval_value_string(C_DSTRING, 0, xo_strdup(name));
+}
+
+static xo_eval_value_t
+xo_eval_func_namespace_uri (XO_EVAL_ARGS)
+{
+    xo_eval_node_t node = xo_eval_name_node(XO_EVAL_PASS, "namespace-uri");
+    xo_filter_data_ops_t *ops = xfp->xf_ops;
+    const char *uri = NULL;
+
+    if (node != 0 && ops->xfdo_version >= 9 && ops->xfdo_node_ns_uri)
+	uri = ops->xfdo_node_ns_uri(xfp->xf_data, node);
+
+    return xo_eval_value_string(C_DSTRING, 0, xo_strdup(uri ? uri : ""));
 }
 
 static xo_eval_value_t
@@ -5331,6 +5352,7 @@ xo_eval_func_map_t xo_eval_functions[] = {
     { xo_eval_func_last, "last", XEFF_NODESET, 0, 0 },
     { xo_eval_func_local_name, "local-name", XEFF_NODESET, -1, 0 },
     { xo_eval_func_name, "name", XEFF_NODESET, -1, 0 },
+    { xo_eval_func_namespace_uri, "namespace-uri", XEFF_NODESET, -1, 0 },
     { xo_eval_func_normalize_space, "normalize-space", 0, 1, 0 },
     { xo_eval_func_not, "not", 0, 1, 0 },
     { xo_eval_func_number, "number", 0, 1, 0 },
