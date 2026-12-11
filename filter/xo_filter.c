@@ -9785,6 +9785,19 @@ xo_filter_walk_get_action (xo_handle_t *xop UNUSED, xo_filter_t *xfp)
     return xfp ? xfp->xf_cur_action : 0;
 }
 
+int
+xo_filter_walk_matched (xo_handle_t *xop UNUSED, xo_filter_t *xfp)
+{
+    if (xfp == NULL)
+	return FALSE;
+
+    xo_tmatch_t *xtmp = &xfp->xf_tmatch;
+    if (xtmp->xtm_skipped)		/* The open pushed no frame */
+	return FALSE;
+
+    return (xtmp->xtm_cur_event == xtmp->xtm_event);
+}
+
 xo_filter_data_t *
 xo_filter_get_data_ptr (xo_filter_t *xfp)
 {

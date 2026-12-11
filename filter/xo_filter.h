@@ -558,6 +558,14 @@ xo_filter_add_parsed (xo_handle_t *xop, xo_filter_t *xfp,
 uint32_t xo_filter_walk_get_action (xo_handle_t *xop, xo_filter_t *xfp);
 
 /*
+ * Return TRUE if the element just opened by xo_filter_walk_open matched
+ * a pattern itself.  XO_STATUS_FULL also covers the descendants of a
+ * matched element, which keep its action; this tells them apart.
+ */
+int
+xo_filter_walk_matched (xo_handle_t *xop, xo_filter_t *xfp);
+
+/*
  * Override the set of XPath grammar features this filter rejects at
  * compile time, replacing the library's own default list
  * (xo_filter_default_unsupported_features).  'features' is a
