@@ -1807,6 +1807,35 @@ xo_filter_compile_xpath_action_priority (xo_handle_t *xop, xo_filter_t *xfp,
 }
 
 /*
+ * Turn the node() steps of the copied pattern at 'id' into "*".  A
+ * filter sees only elements, and for an element the two tests are
+ * the same.  Predicates are left alone: there node() keeps its full
+ * meaning.
+ */
+static void
+xo_filter_parsed_node_star (xo_xparse_data_t *xdp, xo_xparse_node_id_t id)
+{
+    xo_xparse_node_t *xnp = xo_xparse_node(xdp, id);
+    if (xnp == NULL)
+	return;
+
+    if (xnp->xn_type == C_UNION) {
+	for (id = xnp->xn_contents; id; id = xo_xparse_node(xdp, id)->xn_next)
+	    xo_filter_parsed_node_star(xdp, id);
+	return;
+    }
+
+    if (xnp->xn_type == C_PATH || xnp->xn_type == C_NOT)
+	id = xnp->xn_contents;
+
+    for ( ; id; id = xnp->xn_next) {
+	xnp = xo_xparse_node(xdp, id);
+	if (xnp->xn_type == K_NODE)
+	    xnp->xn_type = L_ASTERISK;
+    }
+}
+
+/*
  * Add a pattern that is already parsed: copy the tree at 'alt' in
  * 'src_xdp' into the filter's own parse data, then treat it as
  * xo_filter_compile_xpath_action_priority treats a parsed string.
@@ -1826,8 +1855,10 @@ xo_filter_add_parsed (xo_handle_t *xop, xo_filter_t *xfp,
     int rc = -1;
 
     xo_xparse_node_id_t id = xo_xparse_copy_tree(xdp, src_xdp, alt);
-    if (id)
+    if (id) {
+	xo_filter_parsed_node_star(xdp, id);
 	rc = xo_xparse_results(xdp, id);
+    }
 
     return xo_filter_install_paths(xop, xfp, xdp, start, rc, action,
 				   priority, import_prec);
@@ -8231,9 +8262,58 @@ xo_eval_walk_call (xo_xparse_data_t *xdp, xo_xparse_node_id_t id,
     return fn(opaque, &xew);
 }
 
+/* Report the location path (or lone step) at 'id' */
+static int
+xo_eval_walk_lpath (xo_xparse_data_t *xdp, xo_xparse_node_id_t id,
+		    xo_eval_walk_func_t fn, void *opaque)
+{
+    xo_xparse_node_t *xnp = xo_xparse_node(xdp, id);
+
+    /* A C_PATH has no location of its own; its first member does */
+    if (xnp->xn_type == C_PATH && xnp->xn_contents)
+        xnp = xo_xparse_node(xdp, xnp->xn_contents);
+
+    xo_eval_walk_t xew = {
+        .xew_kind = XO_EVAL_WALK_LPATH,
+        .xew_node = id,
+        .xew_line = xnp->xn_line,
+        .xew_col = xnp->xn_col,
+    };
+
+    return fn(opaque, &xew);
+}
+
 static int
 xo_eval_walk_chain (xo_xparse_data_t *xdp, xo_xparse_node_id_t id,
 		    xo_eval_walk_func_t fn, void *opaque);
+
+static int
+xo_eval_walk_node (xo_xparse_data_t *xdp, xo_xparse_node_id_t id,
+		   xo_eval_walk_func_t fn, void *opaque);
+
+/*
+ * Walk the members of a path, starting at 'id'.  A step's contents
+ * (its predicates) are walked, but the step isn't reported as a lone
+ * one.
+ */
+static int
+xo_eval_walk_members (xo_xparse_data_t *xdp, xo_xparse_node_id_t id,
+		      xo_eval_walk_func_t fn, void *opaque)
+{
+    for ( ; id; id = xo_xparse_node(xdp, id)->xn_next) {
+        xo_xparse_node_t *xnp = xo_xparse_node(xdp, id);
+        int rc;
+
+        if (xo_eval_is_step_type(xnp->xn_type))
+            rc = xo_eval_walk_chain(xdp, xnp->xn_contents, fn, opaque);
+        else
+            rc = xo_eval_walk_node(xdp, id, fn, opaque);
+        if (rc)
+            return rc;
+    }
+
+    return 0;
+}
 
 /* Walk the node 'id' and its contents */
 static int
@@ -8243,17 +8323,44 @@ xo_eval_walk_node (xo_xparse_data_t *xdp, xo_xparse_node_id_t id,
     xo_xparse_node_t *xnp = xo_xparse_node(xdp, id);
     int rc = 0;
 
+    if (xo_eval_is_step_type(xnp->xn_type)) {
+        rc = xo_eval_walk_lpath(xdp, id, fn, opaque);
+        if (rc)
+            return rc;
+
+        return xo_eval_walk_chain(xdp, xnp->xn_contents, fn, opaque);
+    }
+
     switch (xnp->xn_type) {
-    case C_PATH:
-	if (xnp->xn_contents)
-	    rc = xo_eval_walk_path(xdp, xnp->xn_contents, fn, opaque);
-	break;
+    case C_PATH:;
+        xo_xparse_node_id_t base = xnp->xn_contents;
+        if (base == 0)
+            return 0;
+
+        xo_xparse_token_t btype = xo_xparse_node_type(xdp, base);
+        if (btype == C_ABSOLUTE || xo_eval_is_step_type(btype))
+            rc = xo_eval_walk_lpath(xdp, id, fn, opaque);
+        else
+            rc = xo_eval_walk_path(xdp, base, fn, opaque);
+        if (rc)
+            return rc;
+
+        return xo_eval_walk_members(xdp, base, fn, opaque);
 
     case T_FUNCTION_NAME:
 	rc = xo_eval_walk_call(xdp, id, fn, opaque);
 	break;
 
-    case T_VAR:
+    case T_VAR:;
+        xo_eval_walk_t xew = {
+            .xew_kind = XO_EVAL_WALK_VAR,
+            .xew_var = xo_eval_walk_var(xdp, id),
+            .xew_node = id,
+            .xew_line = xnp->xn_line,
+            .xew_col = xnp->xn_col,
+        };
+        return fn(opaque, &xew);
+
     case T_NUMBER:
     case T_QUOTED:
 	return 0;		/* Leaves */
@@ -8330,6 +8437,7 @@ xo_eval_expr_info (xo_xparse_data_t *xdp, xo_xparse_node_id_t root,
 	break;
 
     case T_NUMBER:
+    case C_INDEX:		/* A number as a whole predicate */
 	xexp->xex_kind = XO_EKIND_NUMBER;
 	break;
 
@@ -8448,6 +8556,23 @@ xo_eval_step_describe (xo_xparse_data_t *xdp, xo_xparse_node_id_t id,
 	xesp->xes_pred_count += 1;
 
     return 0;
+}
+
+ssize_t
+xo_eval_step_preds (xo_xparse_data_t *xdp, const xo_eval_step_t *xesp,
+		    ssize_t *ids, ssize_t max)
+{
+    ssize_t count = 0;
+
+    for (xo_xparse_node_id_t pred = xesp->xes_pred;
+	    xo_xparse_node_type(xdp, pred) == C_PREDICATE;
+	    pred = xo_xparse_node(xdp, pred)->xn_next) {
+	if (count < max)
+	    ids[count] = xo_xparse_node_contents(xdp, pred);
+	count += 1;
+    }
+
+    return count;
 }
 
 ssize_t

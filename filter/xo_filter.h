@@ -542,7 +542,8 @@ int xo_filter_walk_add_with_action_priority (xo_handle_t *xop, xo_filter_t *xfp,
  * that's already parsed: 'alt' is a node in 'src_xdp' (one alternative
  * from xo_eval_union_alts, or a whole union).  The tree is copied into
  * the filter's own parse data, so 'src_xdp' can be the filter's own or
- * another's, and needn't outlive the call.
+ * another's, and needn't outlive the call.  A filter sees only
+ * elements, so a node() step of the pattern goes in as "*".
  */
 int
 xo_filter_add_parsed (xo_handle_t *xop, xo_filter_t *xfp,
@@ -748,6 +749,12 @@ xo_eval_reach_depth (struct xo_xparse_data_s *xdp, ssize_t root, int value,
  *     its name, as written, and xew_args its argument count; xew_var
  *     is the variable's name when the only argument is a bare
  *     variable, seen through parentheses.
+ *   - XO_EVAL_WALK_LPATH: a location path, relative or absolute,
+ *     or a lone step ("@x", ".").  xew_node is the path, for
+ *     xo_eval_path_steps.  The steps of a path aren't reported on
+ *     their own, but their predicates are walked.
+ *   - XO_EVAL_WALK_VAR: a variable reference.  xew_var is its name
+ *     (no "$").
  *
  *   xew_node is the node reported (the base, for a path), and
  *   xew_line and xew_col locate it.  A non-zero return from 'fn' stops
@@ -755,6 +762,8 @@ xo_eval_reach_depth (struct xo_xparse_data_s *xdp, ssize_t root, int value,
  */
 #define XO_EVAL_WALK_PATH	1	/* A path from a variable or call */
 #define XO_EVAL_WALK_CALL	2	/* A function call */
+#define XO_EVAL_WALK_LPATH	3	/* A location path */
+#define XO_EVAL_WALK_VAR	4	/* A variable reference */
 
 typedef struct xo_eval_walk_s {
     int xew_kind;		/* XO_EVAL_WALK_* */
@@ -793,6 +802,12 @@ xo_eval_walk (struct xo_xparse_data_s *xdp, ssize_t root,
  *   Store up to 'max' alternatives of the union at 'root' in 'ids' and
  *   return the number there are, which may be more than 'max'.  An
  *   expression that isn't a union is its own single alternative.
+ *
+ * xo_eval_step_preds:
+ *   Store up to 'max' predicate expressions of the step 'xesp' (from
+ *   xo_eval_path_steps) in 'ids', first one first, and return the
+ *   number there are.  Each is the predicate's expression, not its
+ *   brackets, so it can go to xo_eval_reach or xo_eval_walk.
  *
  * xo_eval_path_steps:
  *   Describe the location path at 'path' (a C_PATH or a lone step),
@@ -845,6 +860,10 @@ xo_eval_union_alts (struct xo_xparse_data_s *xdp, ssize_t root,
 ssize_t
 xo_eval_path_steps (struct xo_xparse_data_s *xdp, ssize_t path,
 		    xo_eval_step_t *steps, ssize_t max, int *absp);
+
+ssize_t
+xo_eval_step_preds (struct xo_xparse_data_s *xdp,
+		    const xo_eval_step_t *xesp, ssize_t *ids, ssize_t max);
 
 /*
  * xo_eval_compile_pattern:
