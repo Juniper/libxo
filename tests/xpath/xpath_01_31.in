@@ -1,0 +1,33 @@
+#
+# xo_eval_walk records.  "w" parses an expression and prints each
+# record: paths from a variable or call, calls, and location paths
+# (with their steps).
+#
+
+# Test 1: location paths and lone steps
+w @x
+w .
+w a/b[@c = /d]
+w /
+w //a
+w ../@b
+w concat(@a, ., 'x')
+w a | /b/c
+
+# Test 2: paths from a variable or call
+w $v/a
+w ($v)/a
+w $v[1]
+w ext:node-set($v)/a
+w f(a/b)[2]/c
+
+# Test 3: calls
+w last()
+w position() = 2
+w count(item[last()])
+w document('x.xml')/a
+w not(ns:f($v))
+
+# Test 4: variables
+w $a = $b
+w @x[. = $p:y]

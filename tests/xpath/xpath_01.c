@@ -374,6 +374,57 @@ do_view (xo_handle_t *xop, const char *expr)
     xo_xparse_destroy(vdp);
 }
 
+/* Print one xo_eval_walk record, with a path's steps */
+static int
+print_walk (void *opaque, const xo_eval_walk_t *xewp)
+{
+    static const char *kinds[] = { "?", "path", "call", "lpath", "var" };
+    xo_xparse_data_t *xdp = opaque;
+
+    fprintf(stderr, "  %s: node %zd, %u:%u",
+            kinds[xewp->xew_kind], xewp->xew_node,
+            xewp->xew_line, xewp->xew_col);
+    if (xewp->xew_var)
+        fprintf(stderr, ", var '%s'", xewp->xew_var);
+    if (xewp->xew_func)
+        fprintf(stderr, ", func '%s'", xewp->xew_func);
+    if (xewp->xew_kind == XO_EVAL_WALK_CALL)
+        fprintf(stderr, ", args %d", xewp->xew_args);
+    if (xewp->xew_steps)
+        fprintf(stderr, ", steps");
+    fprintf(stderr, "\n");
+
+    if (xewp->xew_kind == XO_EVAL_WALK_LPATH)
+        print_steps(xdp, xewp->xew_node);
+
+    return 0;
+}
+
+/*
+ * Handle the "w" command: parse an expression (M_PARSE_XPATH) and
+ * print what xo_eval_walk reports for it.
+ */
+static void
+do_walk (xo_handle_t *xop, const char *expr)
+{
+    fprintf(stderr, "walk: '%s'\n", expr);
+
+    xo_xparse_data_t *vdp = xo_xparse_create();
+    if (vdp == NULL)
+        xo_errx(1, "allocation of parse data failed");
+
+    uint32_t start = vdp->xd_paths_cur;
+    int rc = xo_xparse_parse_string(xop, vdp, expr, M_PARSE_XPATH);
+    if (rc != 0 || vdp->xd_paths_cur <= start) {
+        fprintf(stderr, "  parse failed: %d\n", rc);
+        xo_xparse_destroy(vdp);
+        return;
+    }
+
+    (void) xo_eval_walk(vdp, vdp->xd_paths[start], print_walk, vdp);
+    xo_xparse_destroy(vdp);
+}
+
 /*
  * Add 'expr' to the filter from a parse tree: parse it as an
  * expression into parse data of its own, and add each union
@@ -491,6 +542,10 @@ do_work (xo_handle_t *xop, xo_filter_t *xfp, xo_xparse_data_t *xdp,
 
 	case 'v':		/* View the parse trees */
 	    do_view(xop, trim(cp + 1));
+	    break;
+
+	case 'w':		/* Walk a parse tree */
+	    do_walk(xop, trim(cp + 1));
 	    break;
 
 	case 'f':		/* Allow features */

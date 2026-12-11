@@ -1,0 +1,148 @@
+main: input '#'
+main: input '# xo_eval_walk records.  "w" parses an expression and prints each'
+main: input '# record: paths from a variable or call, calls, and location paths'
+main: input '# (with their steps).'
+main: input '#'
+main: input ''
+main: input '# Test 1: location paths and lone steps'
+main: input 'w @x'
+walk: '@x'
+  lpath: node 2, 1:2
+    steps: 1
+      0: node 2, attribute::name name 'x'
+main: status: zero
+main: input 'w .'
+walk: '.'
+  lpath: node 1, 1:1
+    steps: 1
+      0: node 1, self::node
+main: status: zero
+main: input 'w a/b[@c = /d]'
+walk: 'a/b[@c = /d]'
+  lpath: node 13, 1:1
+    steps: 2
+      0: node 1, child::name name 'a'
+      1: node 3, child::name name 'b', preds 1 from 4
+  lpath: node 6, 1:6
+    steps: 1
+      0: node 6, attribute::name name 'c'
+  lpath: node 11, 1:10
+    steps: 1 absolute
+      0: node 9, child::name name 'd'
+main: status: zero
+main: input 'w /'
+walk: '/'
+  lpath: node 3, 1:1
+    steps: 0 absolute
+main: status: zero
+main: input 'w //a'
+walk: '//a'
+  lpath: node 4, 1:1
+    steps: 1 absolute
+      0: node 2, // child::name name 'a'
+main: status: zero
+main: input 'w ../@b'
+walk: '../@b'
+  lpath: node 6, 1:1
+    steps: 2
+      0: node 1, parent::node
+      1: node 4, attribute::name name 'b'
+main: status: zero
+main: input 'w concat(@a, ., 'x')'
+walk: 'concat(@a, ., 'x')'
+  call: node 1, 1:1, func 'concat', args 3
+  lpath: node 4, 1:9
+    steps: 1
+      0: node 4, attribute::name name 'a'
+  lpath: node 6, 1:12
+    steps: 1
+      0: node 6, self::node
+main: status: zero
+main: input 'w a | /b/c'
+walk: 'a | /b/c'
+  lpath: node 3, 1:1
+    steps: 1
+      0: node 1, child::name name 'a'
+  lpath: node 9, 1:5
+    steps: 2 absolute
+      0: node 5, child::name name 'b'
+      1: node 7, child::name name 'c'
+main: status: zero
+main: input ''
+main: input '# Test 2: paths from a variable or call'
+main: input 'w $v/a'
+walk: '$v/a'
+  path: node 1, 1:1, var 'v', steps
+  var: node 1, 1:1, var 'v'
+main: status: zero
+main: input 'w ($v)/a'
+walk: '($v)/a'
+  path: node 1, 1:1, var 'v', steps
+  var: node 2, 1:2, var 'v'
+main: status: zero
+main: input 'w $v[1]'
+walk: '$v[1]'
+  path: node 1, 1:1, var 'v'
+  var: node 1, 1:1, var 'v'
+main: status: zero
+main: input 'w ext:node-set($v)/a'
+walk: 'ext:node-set($v)/a'
+  path: node 1, 1:1, func 'ext:node-set', steps
+  call: node 1, 1:1, var 'v', func 'ext:node-set', args 1
+  var: node 3, 1:14, var 'v'
+main: status: zero
+main: input 'w f(a/b)[2]/c'
+walk: 'f(a/b)[2]/c'
+  path: node 1, 1:1, func 'f', steps
+  call: node 1, 1:1, func 'f', args 1
+  lpath: node 7, 1:3
+    steps: 2
+      0: node 3, child::name name 'a'
+      1: node 5, child::name name 'b'
+main: status: zero
+main: input ''
+main: input '# Test 3: calls'
+main: input 'w last()'
+walk: 'last()'
+  call: node 1, 1:1, func 'last', args 0
+main: status: zero
+main: input 'w position() = 2'
+walk: 'position() = 2'
+  call: node 1, 1:1, func 'position', args 0
+main: status: zero
+main: input 'w count(item[last()])'
+walk: 'count(item[last()])'
+  call: node 1, 1:1, func 'count', args 1
+  lpath: node 10, 1:7
+    steps: 1
+      0: node 3, child::name name 'item', preds 1 from 4
+  call: node 5, 1:12, func 'last', args 0
+main: status: zero
+main: input 'w document('x.xml')/a'
+walk: 'document('x.xml')/a'
+  path: node 1, 1:1, func 'document', steps
+  call: node 1, 1:1, func 'document', args 1
+main: status: zero
+main: input 'w not(ns:f($v))'
+walk: 'not(ns:f($v))'
+  call: node 1, 1:1, func 'not', args 1
+  call: node 3, 1:5, var 'v', func 'ns:f', args 1
+  var: node 5, 1:10, var 'v'
+main: status: zero
+main: input ''
+main: input '# Test 4: variables'
+main: input 'w $a = $b'
+walk: '$a = $b'
+  var: node 1, 1:1, var 'a'
+  var: node 3, 1:6, var 'b'
+main: status: zero
+main: input 'w @x[. = $p:y]'
+walk: '@x[. = $p:y]'
+  lpath: node 2, 1:2
+    steps: 1
+      0: node 2, attribute::name name 'x', preds 1 from 3
+  lpath: node 4, 1:4
+    steps: 1
+      0: node 4, self::node
+  var: node 6, 1:8, var 'p:y'
+main: status: zero
