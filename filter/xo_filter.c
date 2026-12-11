@@ -7880,6 +7880,19 @@ xo_eval_reach_path (xo_eval_reach_state_t *xrsp, xo_xparse_node_id_t id,
 	    return reach | xo_eval_reach_other(xrsp, id,
 					xo_eval_reach_axis_why(xrsp, xnp));
 
+	/*
+	 * Below the base, a sibling is a child of the parent, which is
+	 * still at or below the base.
+	 */
+	if ((axis == XO_AXIS_FOLLOWING_SIBLING
+		    || axis == XO_AXIS_PRECEDING_SIBLING)
+		&& level >= 1) {
+	    level -= 1;
+	    if (known > level)
+		known = level;
+	    axis = XO_AXIS_CHILD;
+	}
+
 	switch (axis) {
 	case XO_AXIS_SELF:
 	    break;

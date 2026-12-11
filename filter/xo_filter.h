@@ -702,12 +702,13 @@ xo_eval_reach_set_hook (struct xo_xparse_data_s *xdp,
 
 /*
  * xo_eval_reach_depth:
- *   xo_eval_reach for a context node that lies at least 'depth' levels
- *   below the node the reach is measured from (a loop item, from its
- *   template's context), so a ".." that stays at or below that node is
- *   in the subtree.  If 'levelp' is non-NULL, it gets the least level
- *   of the result's nodes below that node, when the expression is a
- *   path that stays at or below it, and -1 otherwise.
+ *   xo_eval_reach for a context node that lies at least 'depth'
+ *   levels below the node the reach is measured from (a loop item,
+ *   from its template's context), so a ".." that stays at or below
+ *   that node is in the subtree, as is a sibling of a node below it.
+ *   If 'levelp' is non-NULL, it gets the least level of the result's
+ *   nodes below that node, when the expression is a path that stays
+ *   at or below it, and -1 otherwise.
  *
  *   'doc_depth' is the base node's depth in the document (0 for the
  *   document node), or -1 if unknown.  An absolute path starts that
