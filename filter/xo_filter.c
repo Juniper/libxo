@@ -8412,6 +8412,41 @@ xo_eval_walk (xo_xparse_data_t *xdp, xo_xparse_node_id_t root,
     return xo_eval_walk_node(xdp, root, fn, opaque);
 }
 
+/* Copy the tree at 'root' within 'xdp'; see xo_filter.h */
+ssize_t
+xo_eval_copy_tree (xo_xparse_data_t *xdp, xo_xparse_node_id_t root)
+{
+    if (root <= 0 || root > xdp->xd_last_node)
+	return -1;
+
+    xo_xparse_node_id_t id = xo_xparse_copy_tree(xdp, xdp, root);
+    return id ? id : -1;
+}
+
+/* Rename the function call at 'id'; see xo_filter.h */
+int
+xo_eval_set_func_name (xo_xparse_data_t *xdp, xo_xparse_node_id_t id,
+		       const char *name)
+{
+    if (id <= 0 || id > xdp->xd_last_node || name == NULL
+	    || xo_xparse_node_type(xdp, id) != T_FUNCTION_NAME)
+	return -1;
+
+    /* Appending can move the buffer, and 'name' may point into it */
+    size_t len = strlen(name);
+    char *cp = alloca(len + 1);
+    memcpy(cp, name, len + 1);
+
+    xo_buffer_t *xbp = &xdp->xd_str_buf;
+    xo_off_t cur = xbp->xb_curp - xbp->xb_bufp;
+
+    if (xo_buf_append_val(xbp, cp, len + 1) == NULL)
+	return -1;
+
+    xo_xparse_node_set_str(xdp, id, cur);
+    return 0;
+}
+
 /* Return the node 'id', seen through parentheses */
 static xo_xparse_node_id_t
 xo_eval_unparen (xo_xparse_data_t *xdp, xo_xparse_node_id_t id)
