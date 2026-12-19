@@ -792,6 +792,24 @@ xo_eval_walk (struct xo_xparse_data_s *xdp, ssize_t root,
 	      xo_eval_walk_func_t fn, void *opaque);
 
 /*
+ * xo_eval_copy_tree:
+ *   Copy the tree at 'root' into the same parse data, so a caller can
+ *   change the copy and leave the original as it is.  Returns the
+ *   copy's id, or -1.
+ *
+ * xo_eval_set_func_name:
+ *   Give the function call at 'id' (an XO_EVAL_WALK_CALL's xew_node)
+ *   a new name.  Don't call it from inside xo_eval_walk, since the
+ *   walk's strings may move.  Returns 0, or -1 if 'id' isn't a call.
+ */
+ssize_t
+xo_eval_copy_tree (struct xo_xparse_data_s *xdp, ssize_t root);
+
+int
+xo_eval_set_func_name (struct xo_xparse_data_s *xdp, ssize_t id,
+		       const char *name);
+
+/*
  * Read-only views of a parse tree, so a caller can ask what an
  * expression is without scanning its text.  Node ids belong to the
  * parse data the expression was parsed into, and the strings returned
