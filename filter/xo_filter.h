@@ -157,6 +157,7 @@ typedef uint32_t xo_eval_ext_vtype_t;
 #define XO_EVAL_EXT_BOOLEAN 2
 #define XO_EVAL_EXT_MISSING 3
 #define XO_EVAL_EXT_NODESET 4
+#define XO_EVAL_EXT_ERROR   5	/* Call failed; xee_str is a message or NULL */
 
 /*
  * Node-sets are owned by the backend.  libxo holds a node-set as an
@@ -168,7 +169,7 @@ typedef uint32_t xo_eval_node_t;
 typedef struct xo_eval_ext_value_s {
     xo_eval_ext_vtype_t xee_type;
     union {
-        const char *xee_str;
+        const char *xee_str;	/* STRING; ERROR's optional message */
         double      xee_num;
         int         xee_bool;
         xo_eval_ns_t xee_ns;	/* XO_EVAL_EXT_NODESET; caller owns it */
@@ -556,6 +557,13 @@ xo_filter_add_parsed (xo_handle_t *xop, xo_filter_t *xfp,
  * XO_STATUS_FULL.  Returns 0 if no action was attached to the matched node.
  */
 uint32_t xo_filter_walk_get_action (xo_handle_t *xop, xo_filter_t *xfp);
+
+/*
+ * Return the action id of the pattern whose predicate is being
+ * evaluated, or 0 when none is.  A backend's xfdo_error can call it
+ * to learn which pattern a run-time error came from.
+ */
+uint32_t xo_filter_pred_action (xo_filter_t *xfp);
 
 /*
  * Return TRUE if the element just opened by xo_filter_walk_open matched
