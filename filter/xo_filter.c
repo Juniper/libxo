@@ -82,6 +82,7 @@ typedef struct xo_tnode_s {
 				   priority (XSLT import precedence outranks
 				   priority in conflict resolution) */
     uint32_t xtn_action;	/* backend-opaque action id (XTNF_TERMINAL only) */
+    uint32_t xtn_pred_action;	/* action of the pattern xtn_pred came from */
     double xtn_priority;	/* priority of the pattern that set xtn_action;
 				   used to arbitrate when a later insert wants
 				   this same node as its own terminal, after
@@ -268,10 +269,14 @@ xo_trie_alloc_node (xo_trie_t *xtp)
  * terminal-conflict comment in xo_trie_insert).  libxo's default
  * backend names nodes by string-table offset, which is never shared,
  * so none of this merging happens there.
+ *
+ * 'action' is the inserting pattern's; the node keeps it with the
+ * predicate, so an error raised by the predicate can be laid at that
+ * pattern's door (xo_filter_pred_action).
  */
 static xo_trie_id_t
 xo_trie_get_child (xo_trie_t *xtp, xo_trie_id_t parent, xo_name_id_t name_id,
-		   uint16_t flags, xo_xparse_node_id_t pred)
+		   uint16_t flags, xo_xparse_node_id_t pred, uint32_t action)
 {
     const uint16_t match_flags = XTNF_WILDCARD | XTNF_ABSOLUTE;
     xo_trie_id_t *listp = parent
@@ -293,8 +298,10 @@ xo_trie_get_child (xo_trie_t *xtp, xo_trie_id_t parent, xo_name_id_t name_id,
 	    continue;
 
 	/* Only ever SET xtn_pred, never clear it (see above) */
-	if (pred)
+	if (pred) {
 	    tn->xtn_pred = pred;
+	    tn->xtn_pred_action = action;
+	}
 	return sid;
     }
 
@@ -310,6 +317,7 @@ xo_trie_get_child (xo_trie_t *xtp, xo_trie_id_t parent, xo_name_id_t name_id,
 	tn->xtn_name = name_id;
     tn->xtn_flags |= flags;
     tn->xtn_pred = pred;
+    tn->xtn_pred_action = pred ? action : 0;
     tn->xtn_sibling = *listp;
     *listp = id;
 
@@ -370,7 +378,7 @@ xo_trie_insert (xo_trie_t *xtp, xo_xparse_data_t *xdp,
 	}
 
 	xo_trie_id_t tid = xo_trie_get_child(xtp, parent, nid,
-					     step_flags, pred);
+					     step_flags, pred, action);
 	if (tid == 0)
 	    return;
 
@@ -874,6 +882,8 @@ struct xo_filter_s {		 /* Forward/typedef decl in xo_private.h */
 				    every create installs the library default
 				    (xo_filter_default_unsupported_features) */
     xo_eval_ctx_t xf_ctx;	 /* XPath context when there's no frame */
+    xo_xparse_node_id_t xf_pred_cur; /* predicate list being evaluated
+					(a trie node's xtn_pred), or 0 */
 };
 
 /* Flags for xf_flags */
@@ -2822,6 +2832,9 @@ xo_eval_value_from_ext (xo_eval_ext_value_t rv)
 
     case XO_EVAL_EXT_NODESET:
 	return xo_eval_value_nodeset(rv.xee_ns);
+
+    case XO_EVAL_EXT_ERROR:
+	return xo_eval_value_invalid();
 
     case XO_EVAL_EXT_STRING:
     default:
@@ -5461,7 +5474,7 @@ xo_eval_function (XO_EVAL_ARGS)
 {
     const char *str = xo_xparse_str(&xfp->xf_xd, xnp->xn_str);
     if (str == NULL) {
-	xo_eval_fail(xfp, "unknown function in filter expression");
+	xo_eval_fail(xfp, "unknown function");
 	return xo_eval_value_invalid();
     }
 
@@ -5471,8 +5484,7 @@ xo_eval_function (XO_EVAL_ARGS)
 	entry = NULL;
 
     if (entry == NULL) {
-	xo_eval_fail(xfp, "unknown function in filter expression: '%s'",
-		     str);
+	xo_eval_fail(xfp, "unknown function '%s'", str);
 	return xo_eval_value_invalid();
     }
 
@@ -5610,13 +5622,26 @@ xo_eval_value_to_ext (xo_handle_t *xop, xo_filter_t *xfp,
 }
 
 /*
+ * Report a failed extension call, so the backend sees it as an
+ * evaluation error, and give the invalid value.
+ */
+static xo_eval_value_t
+xo_eval_external_error (xo_filter_t *xfp, const char *name,
+			xo_eval_ext_value_t rv)
+{
+    xo_eval_fail(xfp, "%s: %s", name,
+		 rv.xee_str ? rv.xee_str : "call failed");
+    return xo_eval_value_invalid();
+}
+
+/*
  * Call a typed extension function.  The values in argv are freed by
  * our caller, after we return, so the borrowed strings and node-sets
  * stay valid for the whole call.
  */
 static xo_eval_value_t
 xo_eval_call_external2 (xo_handle_t *xop, xo_filter_t *xfp,
-			xo_eval_ext_fn2_t fn2, int argc,
+			const char *name, xo_eval_ext_fn2_t fn2, int argc,
 			xo_eval_value_t *argv)
 {
     xo_eval_ext_value_t *args = alloca(argc * sizeof(*args));
@@ -5629,6 +5654,9 @@ xo_eval_call_external2 (xo_handle_t *xop, xo_filter_t *xfp,
 
     for (int i = 0; i < argc; i++)
 	xo_free(frees[i]);
+
+    if (rv.xee_type == XO_EVAL_EXT_ERROR)
+	return xo_eval_external_error(xfp, name, rv);
 
     return xo_eval_value_from_ext(rv);
 }
@@ -5694,13 +5722,13 @@ xo_eval_func_external (XO_EVAL_ARGS)
     xo_eval_ext_fn2_t fn2 = xo_eval_find_function2(dp, ops, str,
 						   &nargs, &min_args);
     if (fn2 != NULL)
-	return xo_eval_call_external2(xop, xfp, fn2, argc, argv);
+	return xo_eval_call_external2(xop, xfp, str, fn2, argc, argv);
 
     xo_eval_ext_fn_t fn = NULL;
     if (ops->xfdo_find_function != NULL)
 	fn = ops->xfdo_find_function(dp, str, &nargs, &min_args);
     if (fn == NULL) {
-	xo_eval_fail(xfp, "unknown function in filter expression: '%s'", str);
+	xo_eval_fail(xfp, "unknown function '%s'", str);
 	return xo_eval_value_invalid();
     }
 
@@ -5717,6 +5745,9 @@ xo_eval_func_external (XO_EVAL_ARGS)
     for (int i = 0; i < argc; i++)
 	xo_free((char *) args[i]);
 #pragma GCC diagnostic pop
+
+    if (rv.xee_type == XO_EVAL_EXT_ERROR)
+	return xo_eval_external_error(xfp, str, rv);
 
     return xo_eval_value_from_ext(rv);
 }
@@ -6235,8 +6266,7 @@ xo_eval_compile_function (xo_eval_prog_t *prog, xo_xparse_data_t *xdp,
 {
     const char *str = xo_xparse_str(xdp, xnp->xn_str);
     if (str == NULL) {
-	xo_eval_compile_fail(dp, ops, xdp, id,
-			      "unknown function in filter expression");
+	xo_eval_compile_fail(dp, ops, xdp, id, "unknown function");
 	return -1;
     }
 
@@ -6291,9 +6321,7 @@ xo_eval_compile_function (xo_eval_prog_t *prog, xo_xparse_data_t *xdp,
 				  argc, flags) >= 0 ? 0 : -1;
     }
 
-    xo_eval_compile_fail(dp, ops, xdp, id,
-			  "unknown function in filter expression: '%s'",
-			  str);
+    xo_eval_compile_fail(dp, ops, xdp, id, "unknown function '%s'", str);
     return -1;
 }
 
@@ -9023,6 +9051,26 @@ xo_filter_pred_prog (xo_filter_t *xfp, xo_xparse_node_id_t root)
     return prog;
 }
 
+/*
+ * Run one of the predicates in the list 'pred_id', noting the list
+ * so a run-time error can be traced to its pattern
+ * (xo_filter_pred_action).  The lazy compile in xo_filter_pred_prog()
+ * isn't covered: a predicate that can't compile just isn't streamed.
+ */
+static xo_eval_value_t
+xo_filter_pred_run (xo_handle_t *xop, xo_filter_t *xfp, xo_tframe_t *framep,
+		    xo_xparse_node_id_t pred_id, xo_eval_prog_t *prog)
+{
+    xo_xparse_node_id_t save_pred = xfp->xf_pred_cur;
+
+    xfp->xf_pred_cur = pred_id;
+    xo_eval_value_t value = xo_eval_prog_run(xop, xfp, framep, &xfp->xf_xd,
+					     prog, XO_INDENT);
+    xfp->xf_pred_cur = save_pred;
+
+    return value;
+}
+
 static xo_eval_value_t
 xo_filter_pred_eval (xo_handle_t *xop, xo_filter_t *xfp,
 		     xo_tframe_t *framep, xo_xparse_node_id_t pred_id)
@@ -9045,7 +9093,7 @@ xo_filter_pred_eval (xo_handle_t *xop, xo_filter_t *xfp,
 
 	xo_eval_prog_t *prog = xo_filter_pred_prog(xfp, xnp->xn_contents);
 	xo_eval_value_t pv = prog
-	    ? xo_eval_prog_run(xop, xfp, framep, &xfp->xf_xd, prog, XO_INDENT)
+	    ? xo_filter_pred_run(xop, xfp, framep, pred_id, prog)
 	    : xo_eval_value_invalid();
 	xo_eval_dump_value(xop, xfp, pv, XO_INDENT,
 			   "xo_filter_pred_eval: working");
@@ -9193,7 +9241,7 @@ xo_filter_leading_preds_eval (xo_handle_t *xop, xo_filter_t *xfp,
 
 	xo_eval_prog_t *prog = xo_filter_pred_prog(xfp, cid);
 	value = prog
-	    ? xo_eval_prog_run(xop, xfp, framep, &xfp->xf_xd, prog, XO_INDENT)
+	    ? xo_filter_pred_run(xop, xfp, framep, pred_id, prog)
 	    : xo_eval_value_invalid();
 	if (value.xev_flags & XEVF_MISSING)
 	    return value;
@@ -9831,6 +9879,20 @@ uint32_t
 xo_filter_walk_get_action (xo_handle_t *xop UNUSED, xo_filter_t *xfp)
 {
     return xfp ? xfp->xf_cur_action : 0;
+}
+
+uint32_t
+xo_filter_pred_action (xo_filter_t *xfp)
+{
+    if (xfp == NULL || xfp->xf_pred_cur == 0 || xfp->xf_trie == NULL)
+	return 0;
+
+    xo_trie_t *xtp = xfp->xf_trie;
+    for (xo_trie_id_t id = 1; id <= xtp->xt_nodes_count; id++)
+	if (xtp->xt_nodes[id].xtn_pred == xfp->xf_pred_cur)
+	    return xtp->xt_nodes[id].xtn_pred_action;
+
+    return 0;
 }
 
 int
