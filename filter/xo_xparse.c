@@ -634,6 +634,26 @@ xo_xparse_feature_warn_one_node (const char *tag, xo_xparse_data_t *xdp,
 	hit++;
     }
 
+    /* key() and id() lex as calls; gate them by name */
+    if (type == T_FUNCTION_NAME) {
+	const char *fname = xo_xparse_str(xdp, xnp->xn_str);
+	int ftype = 0;
+
+	if (fname && xo_streq(fname, "key"))
+	    ftype = K_KEY;
+	else if (fname && xo_streq(fname, "id"))
+	    ftype = K_ID;
+
+	if (ftype && ftype < len && map[ftype]) {
+	    const char *tname = xo_xparse_fancy_token_name(ftype);
+	    xo_xparse_warn(xdp, "%s%sfilter expression feature is "
+			   "unsupported: %s", tag ?: "", tag ? ": " : "",
+			   tname ?: "function");
+	    map[ftype] = 0;
+	    hit++;
+	}
+    }
+
     if (type == T_AXIS_NAME && C_SIBLING_AXES < len
 	    && map[C_SIBLING_AXES] && xo_xparse_axis_is_sibling(xdp, xnp)) {
 	const char *tname = xo_xparse_fancy_token_name(C_SIBLING_AXES);
@@ -1502,6 +1522,15 @@ xo_xpath_yylex (xo_xparse_data_t *xdp, xo_xparse_node_id_t *yylvalp)
 		break;
 	}
     }
+
+    /*
+     * "key(" and "id(" are calls like any other, so the backend is
+     * asked for them.  The keyword table only gives these tokens
+     * when a paren follows.  The feature gate still knows them by
+     * name (xo_xparse_feature_warn_one_node).
+     */
+    if (rc == K_KEY || rc == K_ID)
+	rc = T_FUNCTION_NAME;
 
     /*
      * Save the token type in xd_last so we can do these same
