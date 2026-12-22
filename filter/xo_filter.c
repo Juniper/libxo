@@ -882,6 +882,8 @@ struct xo_filter_s {		 /* Forward/typedef decl in xo_private.h */
 				    every create installs the library default
 				    (xo_filter_default_unsupported_features) */
     xo_eval_ctx_t xf_ctx;	 /* XPath context when there's no frame */
+    xo_eval_node_t xf_current;	 /* current(): the context node the
+				    program run started with */
     xo_xparse_node_id_t xf_pred_cur; /* predicate list being evaluated
 					(a trie node's xtn_pred), or 0 */
 };
@@ -2278,15 +2280,108 @@ typedef xo_eval_value_t (*xo_eval_calc_fn_t)(XO_EVAL_CALC_ARGS);
  * direct xo_failure_filter(xop, ...) call so these errors also reach a
  * non-libxo backend (e.g. libpin) when it is running the same eval code.
  */
+/*
+ * Where the most recent run-time failure on this thread pointed, and
+ * its message split into a head and a note, for
+ * xo_eval_run_fail_info().  Set by xo_eval_fail_at(); a plain
+ * xo_eval_fail() clears them.
+ */
+static THREAD_LOCAL(unsigned) xo_eval_run_fail_line;
+static THREAD_LOCAL(unsigned) xo_eval_run_fail_col;
+static THREAD_LOCAL(char *) xo_eval_run_fail_head;
+static THREAD_LOCAL(char *) xo_eval_run_fail_note;
+
+static void
+xo_eval_run_fail_set (xo_xparse_node_t *xnp, char *head, const char *note)
+{
+    xo_free(xo_eval_run_fail_head);
+    xo_free(xo_eval_run_fail_note);
+
+    xo_eval_run_fail_line = xnp ? xnp->xn_line : 0;
+    xo_eval_run_fail_col = xnp ? xnp->xn_col : 0;
+    xo_eval_run_fail_head = head;
+    xo_eval_run_fail_note = note ? xo_strdup(note) : NULL;
+}
+
+/* Report through the backend's xfdo_error, leaving the info alone */
 XO_PRINTFLIKE(2, 3)
 static void
-xo_eval_fail (xo_filter_t *xfp, const char *fmt, ...)
+xo_eval_fail_data (xo_filter_t *xfp, const char *fmt, ...)
 {
     va_list vap;
 
     va_start(vap, fmt);
     xo_filter_data_verror(xfp->xf_data, xfp->xf_ops, fmt, vap);
     va_end(vap);
+}
+
+/* A formatted copy of the message, or NULL */
+static char *
+xo_eval_vstrdup (const char *fmt, va_list vap)
+{
+    va_list va2;
+
+    va_copy(va2, vap);
+    int len = vsnprintf(NULL, 0, fmt, va2);
+    va_end(va2);
+    if (len < 0)
+	return NULL;
+
+    char *str = xo_realloc(NULL, len + 1);
+    if (str != NULL)
+	vsnprintf(str, len + 1, fmt, vap);
+    return str;
+}
+
+XO_PRINTFLIKE(2, 3)
+static void
+xo_eval_fail (xo_filter_t *xfp, const char *fmt, ...)
+{
+    va_list vap;
+
+    xo_eval_run_fail_set(NULL, NULL, NULL);
+
+    va_start(vap, fmt);
+    xo_filter_data_verror(xfp->xf_data, xfp->xf_ops, fmt, vap);
+    va_end(vap);
+}
+
+/*
+ * xo_eval_fail() for a failure at node 'xnp', with an optional note.
+ * The backend's xfdo_error gets "head: note" (or the head alone), and
+ * xo_eval_run_fail_info() gives the parts and the node's line/col.
+ */
+XO_PRINTFLIKE(4, 5)
+static void
+xo_eval_fail_at (xo_filter_t *xfp, xo_xparse_node_t *xnp, const char *note,
+		 const char *fmt, ...)
+{
+    va_list vap;
+
+    va_start(vap, fmt);
+    char *head = xo_eval_vstrdup(fmt, vap);
+    va_end(vap);
+
+    xo_eval_run_fail_set(xnp, head, note);
+
+    if (note)
+	xo_eval_fail_data(xfp, "%s: %s", head ? head : "", note);
+    else
+	xo_eval_fail_data(xfp, "%s", head ? head : "");
+}
+
+void
+xo_eval_run_fail_info (unsigned *linep, unsigned *colp, const char **headp,
+		       const char **notep)
+{
+    if (linep)
+	*linep = xo_eval_run_fail_line;
+    if (colp)
+	*colp = xo_eval_run_fail_col;
+    if (headp)
+	*headp = xo_eval_run_fail_head;
+    if (notep)
+	*notep = xo_eval_run_fail_note;
 }
 
 /*
@@ -5374,6 +5469,42 @@ xo_eval_func_local_name (XO_EVAL_ARGS)
 }
 
 /*
+ * current(): the node the program run started with.  A predicate
+ * changes the context node but not this one.  A run that didn't
+ * start through xo_eval_prog_run_ctx() and friends has none, so it
+ * gets the context node.
+ */
+static xo_eval_value_t
+xo_eval_func_current (XO_EVAL_ARGS)
+{
+    xo_eval_node_t node = xfp->xf_current
+	? xfp->xf_current : xfp->xf_ctx.xec_node;
+
+    if (node == 0)
+	return xo_eval_value_nodeset(xfp->xf_ops->xfdo_ns_alloc(xfp->xf_data));
+
+    return xo_eval_ns_of_node(xfp, node);
+}
+
+/*
+ * generate-id(node-set?): "id" and the node's handle, which is unique
+ * among the nodes of one run.  The node is the argument's first in
+ * document order (a node-set is kept in that order), or the context
+ * node.  An empty node-set gives "".
+ */
+static xo_eval_value_t
+xo_eval_func_generate_id (XO_EVAL_ARGS)
+{
+    xo_eval_node_t node = xo_eval_name_node(XO_EVAL_PASS, "generate-id");
+    if (node == 0)
+	return xo_eval_value_string(C_DSTRING, 0, xo_strdup(""));
+
+    char buf[32];
+    snprintf(buf, sizeof(buf), "id%u", (unsigned) node);
+    return xo_eval_value_string(C_DSTRING, 0, xo_strdup(buf));
+}
+
+/*
  * Map between names and numbers and functions, searchable by string
  * name.
  */
@@ -5431,10 +5562,12 @@ xo_eval_func_map_t xo_eval_functions[] = {
     { xo_eval_func_concat, "concat", 0, -1, 2 },
     { xo_eval_func_contains, "contains", 0, 2, 0 },
     { xo_eval_func_count, "count", XEFF_NODESET, 1, 0 },
+    { xo_eval_func_current, "current", XEFF_NODESET, 0, 0 },
     { xo_eval_func_ends_with, "ends-with", 0, 2, 0 },
     { xo_eval_func_false, "false", 0, 0, 0 },
     { xo_eval_func_floor, "floor", 0, 1, 0 },
     { xo_eval_func_format_number, "format-number", 0, -1, 2 },
+    { xo_eval_func_generate_id, "generate-id", XEFF_NODESET, -1, 0 },
     { xo_eval_func_isempty, "isempty", 0, 1, 0 },
     { xo_eval_func_last, "last", XEFF_NODESET, 0, 0 },
     { xo_eval_func_local_name, "local-name", XEFF_NODESET, -1, 0 },
@@ -5467,6 +5600,17 @@ xo_eval_find_func (xo_eval_func_map_t *map, const char *name)
 	    return map;
 
     return NULL;
+}
+
+int
+xo_eval_func_is_builtin (xo_filter_data_ops_t *ops, const char *name)
+{
+    xo_eval_func_map_t *entry = xo_eval_find_func(xo_eval_functions, name);
+
+    if (entry && (entry->xfm_flags & XEFF_NODESET) && !xo_eval_has_nodes(ops))
+	return FALSE;
+
+    return (entry != NULL);
 }
 
 static xo_eval_value_t
@@ -5626,11 +5770,10 @@ xo_eval_value_to_ext (xo_handle_t *xop, xo_filter_t *xfp,
  * evaluation error, and give the invalid value.
  */
 static xo_eval_value_t
-xo_eval_external_error (xo_filter_t *xfp, const char *name,
-			xo_eval_ext_value_t rv)
+xo_eval_external_error (xo_filter_t *xfp, xo_xparse_node_t *xnp,
+			const char *name, xo_eval_ext_value_t rv)
 {
-    xo_eval_fail(xfp, "%s: %s", name,
-		 rv.xee_str ? rv.xee_str : "call failed");
+    xo_eval_fail_at(xfp, xnp, rv.xee_str, "function '%s' failed", name);
     return xo_eval_value_invalid();
 }
 
@@ -5641,8 +5784,8 @@ xo_eval_external_error (xo_filter_t *xfp, const char *name,
  */
 static xo_eval_value_t
 xo_eval_call_external2 (xo_handle_t *xop, xo_filter_t *xfp,
-			const char *name, xo_eval_ext_fn2_t fn2, int argc,
-			xo_eval_value_t *argv)
+			xo_xparse_node_t *xnp, const char *name,
+			xo_eval_ext_fn2_t fn2, int argc, xo_eval_value_t *argv)
 {
     xo_eval_ext_value_t *args = alloca(argc * sizeof(*args));
     char **frees = alloca(argc * sizeof(*frees));
@@ -5656,7 +5799,7 @@ xo_eval_call_external2 (xo_handle_t *xop, xo_filter_t *xfp,
 	xo_free(frees[i]);
 
     if (rv.xee_type == XO_EVAL_EXT_ERROR)
-	return xo_eval_external_error(xfp, name, rv);
+	return xo_eval_external_error(xfp, xnp, name, rv);
 
     return xo_eval_value_from_ext(rv);
 }
@@ -5722,7 +5865,7 @@ xo_eval_func_external (XO_EVAL_ARGS)
     xo_eval_ext_fn2_t fn2 = xo_eval_find_function2(dp, ops, str,
 						   &nargs, &min_args);
     if (fn2 != NULL)
-	return xo_eval_call_external2(xop, xfp, str, fn2, argc, argv);
+	return xo_eval_call_external2(xop, xfp, xnp, str, fn2, argc, argv);
 
     xo_eval_ext_fn_t fn = NULL;
     if (ops->xfdo_find_function != NULL)
@@ -5747,7 +5890,7 @@ xo_eval_func_external (XO_EVAL_ARGS)
 #pragma GCC diagnostic pop
 
     if (rv.xee_type == XO_EVAL_EXT_ERROR)
-	return xo_eval_external_error(xfp, str, rv);
+	return xo_eval_external_error(xfp, xnp, str, rv);
 
     return xo_eval_value_from_ext(rv);
 }
@@ -5998,7 +6141,7 @@ xo_eval (xo_handle_t *xop, xo_filter_t *xfp, xo_tframe_t *framep,
 #define XEIF_PATTERN		(1<<3) /* Pattern head (xo_eval_pattern_run) */
 #define XEIF_PAT_ROOTED		(1<<4) /* Pattern's first step is a root child */
 #define XEIF_PAT_DESC		(1<<5) /* A "//" comes before this step */
-#define XEIF_PAT_POS		(1<<6) /* Predicates need the step's position */
+#define XEIF_PAT_POS		(1<<6) /* Match by selecting from the parent */
 
 typedef struct xo_eval_instr_s {
     xo_eval_fn_t xei_fn;	  /* Operation to perform */
@@ -7338,7 +7481,8 @@ xo_eval_pattern_pred_simple (xo_xparse_data_t *xdp, xo_xparse_node_id_t id)
  * Compile the pattern alternative at 'alt' (see above).  Returns NULL
  * for something we can't match: a union (pass each alternative), a
  * path from a variable or call, or a step other than a child-axis
- * element, "*", text(), node() or comment() test.
+ * element, "*", text(), node() or comment() test, or a last step on
+ * the attribute axis.
  */
 xo_eval_prog_t *
 xo_eval_compile_pattern (xo_xparse_data_t *xdp, xo_xparse_node_id_t alt,
@@ -7367,7 +7511,10 @@ xo_eval_compile_pattern (xo_xparse_data_t *xdp, xo_xparse_node_id_t alt,
     for (ssize_t i = 0; i < count; i++) {
 	xo_eval_step_t *xesp = &steps[i];
 
-	if (xesp->xes_axis != XO_AXIS_CHILD
+	/* An attribute step can only be the last */
+	int attr = (xesp->xes_axis == XO_AXIS_ATTRIBUTE && i == count - 1);
+
+	if ((xesp->xes_axis != XO_AXIS_CHILD && !attr)
 		|| xesp->xes_ntest == XO_NTEST_PI) {
 	    xo_eval_compile_fail(dp, ops, xdp, xesp->xes_node,
 				  "unsupported step in match pattern (%s)",
@@ -7397,6 +7544,10 @@ xo_eval_compile_pattern (xo_xparse_data_t *xdp, xo_xparse_node_id_t alt,
 	flags = 0;
 	if (i > 0 && (xesp->xes_flags & XESF_DESCENDANT))
 	    flags |= XEIF_PAT_DESC;
+
+	/* A self test can't see an attribute; select it from the parent */
+	if (xesp->xes_axis == XO_AXIS_ATTRIBUTE)
+	    flags |= XEIF_PAT_POS;
 
 	for (xo_xparse_node_id_t pred = xesp->xes_pred;
 		xo_xparse_node_type(xdp, pred) == C_PREDICATE;
@@ -7870,6 +8021,18 @@ xo_eval_reach_path (xo_eval_reach_state_t *xrsp, xo_xparse_node_id_t id,
 	xo_xparse_node_t *pnp = xo_xparse_node(xdp, id);
 	const char *fname = (type == T_FUNCTION_NAME)
 	    ? xo_xparse_str(xdp, pnp->xn_str) : NULL;
+
+	/*
+	 * document()'s nodes are in another tree, so its steps and
+	 * their predicates read nothing here: the path reads what the
+	 * arguments do.
+	 */
+	if (fname && xo_streq(fname, "document")) {
+	    xrsp->xrs_level = XO_REACH_LEVEL_SPINE;
+	    xrsp->xrs_last_known = -1;
+	    return reach;
+	}
+
 	if (type == T_VAR) {
 	    known = -1;
 	} else if (fname && xo_streq(fname, "current")
@@ -8138,8 +8301,9 @@ xo_eval_reach_node (xo_eval_reach_state_t *xrsp, xo_xparse_node_id_t id,
 		return xo_eval_reach_other(xrsp, id, "key()");
 	    if (xo_streq(name, "id"))
 		return xo_eval_reach_other(xrsp, id, "id()");
+	    /* The arguments are URIs; the result is another tree */
 	    if (xo_streq(name, "document"))
-		return xo_eval_reach_other(xrsp, id, "document()");
+		return xo_eval_reach_chain(xrsp, xnp->xn_contents, TRUE);
 	}
 
 	xo_eval_reach_t args = xo_eval_reach_chain(xrsp, xnp->xn_contents,
@@ -8299,6 +8463,13 @@ xo_eval_walk_call (xo_xparse_data_t *xdp, xo_xparse_node_id_t id,
 
     if (xew.xew_args == 1)
 	xew.xew_var = xo_eval_walk_var(xdp, xnp->xn_contents);
+
+    if (xew.xew_args > 0) {
+	xo_xparse_node_id_t aid = xo_eval_unparen(xdp, xnp->xn_contents);
+	xo_xparse_node_t *anp = xo_xparse_node(xdp, aid);
+	if (anp->xn_type == T_QUOTED)
+	    xew.xew_str = xo_xparse_str(xdp, anp->xn_str);
+    }
 
     return fn(opaque, &xew);
 }
@@ -8874,14 +9045,17 @@ xo_eval_prog_run_ctx (xo_handle_t *xop, xo_filter_t *xfp,
 		       int *is_missingp)
 {
     xo_eval_ctx_t saved = xfp->xf_ctx;
+    xo_eval_node_t saved_current = xfp->xf_current;
     xo_eval_ctx_t zero = { 0, 0, 0 };
 
     xfp->xf_ctx = ctxp ? *ctxp : zero;
+    xfp->xf_current = xfp->xf_ctx.xec_node;
 
     char *str = xo_eval_prog_run_simple(xop, xfp, NULL, xdp, prog,
 					 is_booleanp, bool_valuep,
 					 is_missingp);
     xfp->xf_ctx = saved;
+    xfp->xf_current = saved_current;
     return str;
 }
 
@@ -8892,6 +9066,7 @@ xo_eval_prog_run_nodes (xo_handle_t *xop, xo_filter_t *xfp,
 			 int *not_nodesetp, int *is_missingp)
 {
     xo_eval_ctx_t saved = xfp->xf_ctx;
+    xo_eval_node_t saved_current = xfp->xf_current;
     xo_eval_ctx_t zero = { 0, 0, 0 };
 
     if (not_nodesetp)
@@ -8900,11 +9075,13 @@ xo_eval_prog_run_nodes (xo_handle_t *xop, xo_filter_t *xfp,
 	*is_missingp = 0;
 
     xfp->xf_ctx = ctxp ? *ctxp : zero;
+    xfp->xf_current = xfp->xf_ctx.xec_node;
 
     xo_eval_value_t value
 	= xo_eval_prog_run(xop, xfp, NULL, xdp, prog, XO_INDENT);
 
     xfp->xf_ctx = saved;
+    xfp->xf_current = saved_current;
 
     if (value.xev_flags & (XEVF_MISSING | XEVF_INVALID | XEVF_UNSUPPORTED)) {
 	xo_eval_value_free(xfp, value);
@@ -8932,9 +9109,11 @@ xo_eval_prog_run_value (xo_handle_t *xop, xo_filter_t *xfp,
 
     *strp = NULL;
     xo_eval_ctx_t saved = xfp->xf_ctx;
+    xo_eval_node_t saved_current = xfp->xf_current;
     xo_eval_ctx_t zero = { 0, 0, 0 };
 
     xfp->xf_ctx = ctxp ? *ctxp : zero;
+    xfp->xf_current = xfp->xf_ctx.xec_node;
 
     xo_eval_value_t value
 	= xo_eval_prog_run(xop, xfp, NULL, xdp, prog, XO_INDENT);
@@ -8968,6 +9147,7 @@ xo_eval_prog_run_value (xo_handle_t *xop, xo_filter_t *xfp,
     }
 
     xfp->xf_ctx = saved;
+    xfp->xf_current = saved_current;
     return rv;
 }
 
