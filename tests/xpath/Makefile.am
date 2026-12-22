@@ -411,10 +411,10 @@ test-walk: xpath_02.test
 noinst_PROGRAMS += xpath_03.test
 xpath_03_test_SOURCES = xpath_03.c
 EXTRA_DIST += xpath_03.c xpath_03.xsl xpath_03_01.in xpath_03_02.in \
-    xpath_03_03.in
+    xpath_03_03.in xpath_03_04.in
 
 NODES_INPUTS = xpath_03_01
-NODES_EXT_INPUTS = xpath_03_02 xpath_03_03
+NODES_EXT_INPUTS = xpath_03_02 xpath_03_03 xpath_03_04
 EXTRA_DIST += ${foreach b,${NODES_INPUTS} ${NODES_EXT_INPUTS}, \
     saved/$b.out saved/$b.err}
 

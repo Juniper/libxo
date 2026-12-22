@@ -1,0 +1,39 @@
+<doc><item n="1" ref="2">one</item><item n="2" ref="1">two</item><item n="3" ref="3">three</item></doc>
+%%
+#
+# current() is the node the run started with; a predicate changes
+# the context node but not current().
+#
+current()
+count(current())
+doc/item[@n = current()/doc/item[1]/@ref]
+doc/item[current() = current()]/@n
+pred item[@n = current()/@ref]
+pred item[current()/@n = 2]
+match item[@ref = current()/@n] ;; boolean(self::item[@ref = @n])
+#
+# A pattern's last step may be on the attribute axis.
+#
+match @ref ;; count(. | ../@ref) = count(../@ref)
+match item/@* ;; count(. | parent::item/@*) = count(parent::item/@*)
+match item[@n = 2]/@ref ;; count(. | parent::item[@n = 2]/@ref) = count(parent::item[@n = 2]/@ref)
+match @n[. = 3] ;; count(. | ../@n[. = 3]) = count(../@n[. = 3])
+#
+# generate-id(): "id" plus the node's handle, from the first node in
+# document order, or the context node.
+#
+generate-id()
+generate-id(doc)
+generate-id(doc/item)
+generate-id(doc/item[2])
+generate-id(doc/item[2]) = generate-id(doc/item[@n = 2])
+generate-id(doc/item[1]) = generate-id(doc/item[2])
+generate-id(doc/nothing)
+string-length(generate-id(doc/nothing))
+#
+# key() and id() parse as calls; the evaluator has no function by
+# those names, so they fail to compile here.
+#
+key("k", "1")
+id("x")
+count(key("k", doc/item))

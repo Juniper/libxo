@@ -51,3 +51,30 @@ i xpath_01_28.inc
 r
 ?item[text()]
 i xpath_01_28.inc
+
+# Test 9: key() and id() with the default features (expect: refused,
+# with one warning each)
+r
+?item[key('k', name) or id('i1')]
+i xpath_01_28.inc
+
+# Test 10: document() reads only its argument, here a child path
+# (expect: accepted; libxo has no document(), so no match)
+r
+f predicate-paths
+?item[document(name)/x = 1]
+i xpath_01_28.inc
+
+# Test 11: steps after document() walk another tree, so "../.."
+# there isn't an ancestor (expect: accepted, no match)
+r
+f predicate-paths dotdot nested-predicates
+?item[count(document('x.xml')/a/b[../../c]) = 0]
+i xpath_01_28.inc
+
+# Test 12: document()'s argument steps down from an ancestor
+# (expect: refused)
+r
+f predicate-paths dotdot
+?item[document(../one)]
+i xpath_01_28.inc
