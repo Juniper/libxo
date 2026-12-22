@@ -415,6 +415,14 @@ xo_filter_data_t *
 xo_filter_get_data_ptr (xo_filter_t *xfp);
 
 /*
+ * Return TRUE if 'name' is one of the evaluator's own functions, for
+ * a backend's function-available().  The node-set functions count
+ * only for a backend with node-set ops ('ops').
+ */
+int
+xo_eval_func_is_builtin (xo_filter_data_ops_t *ops, const char *name);
+
+/*
  * A number as XPath's string() writes it ("2", "0.1", "NaN").  The
  * caller frees the result.
  */
@@ -657,6 +665,18 @@ xo_eval_compile (struct xo_xparse_data_s *xdp, ssize_t root,
 void
 xo_eval_compile_fail_location (unsigned *linep, unsigned *colp);
 
+/*
+ * The run-time twin of xo_eval_compile_fail_location(), for a backend's
+ * xfdo_error or a caller just after a run: the line/col (relative to
+ * the expression's text; 0 means unknown) of the node the most recent
+ * run-time failure on this thread blamed, and its message as a head
+ * (e.g. "function 'str:padding' failed") and a note (the reason), each
+ * NULL when not known.  The strings are good until the next failure.
+ */
+void
+xo_eval_run_fail_info (unsigned *linep, unsigned *colp, const char **headp,
+		       const char **notep);
+
 void
 xo_eval_prog_destroy (xo_eval_prog_t *prog);
 
@@ -669,10 +689,12 @@ xo_eval_prog_destroy (xo_eval_prog_t *prog);
  *   name and attributes.  XO_REACH_OTHER means anything past the
  *   context node's subtree and its ancestors' names and attributes:
  *   other axes, an absolute path, a step down from an ancestor, an
- *   ancestor's string value, or key(), id() or document().  For it,
+ *   ancestor's string value, or key() or id().  For it,
  *   *whyp (if non-NULL) names the first such use, and *linep and
  *   *colp locate it.  'value' says the result's string value is used, as
- *   opposed to only its existence.
+ *   opposed to only its existence.  document() reads only its
+ *   arguments, since its nodes are in another tree; so does a path
+ *   that starts with a call to it.
  */
 typedef uint8_t xo_eval_reach_t;
 #define XO_REACH_SELF		0	/* Context node and its attributes */
@@ -765,7 +787,8 @@ xo_eval_reach_depth (struct xo_xparse_data_s *xdp, ssize_t root, int value,
  *   - XO_EVAL_WALK_CALL: a call of a function by name.  xew_func is
  *     its name, as written, and xew_args its argument count; xew_var
  *     is the variable's name when the only argument is a bare
- *     variable, seen through parentheses.
+ *     variable, seen through parentheses.  xew_str is the first
+ *     argument's value when it's a string literal.
  *   - XO_EVAL_WALK_LPATH: a location path, relative or absolute,
  *     or a lone step ("@x", ".").  xew_node is the path, for
  *     xo_eval_path_steps.  The steps of a path aren't reported on
@@ -786,6 +809,7 @@ typedef struct xo_eval_walk_s {
     int xew_kind;		/* XO_EVAL_WALK_* */
     const char *xew_var;	/* Variable name, or NULL */
     const char *xew_func;	/* Function name, or NULL */
+    const char *xew_str;	/* First argument, if a literal (CALL) */
     int xew_args;		/* Argument count (CALL) */
     int xew_steps;		/* Steps follow the base (PATH) */
     ssize_t xew_node;		/* Node reported */
