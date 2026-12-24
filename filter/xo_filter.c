@@ -2952,6 +2952,12 @@ xo_eval_variable (XO_EVAL_ARGS)
     if (str && xo_eval_has_nodes(ops) && ops->xfdo_variable_value) {
 	xo_eval_ext_value_t rv = ops->xfdo_variable_value(xfp->xf_data,
 							  str, -1);
+	if (rv.xee_type == XO_EVAL_EXT_ERROR) {	/* Not bound */
+	    xo_eval_fail_at(xfp, xnp, rv.xee_str,
+			    "the variable '$%s' is undefined", str);
+	    return xo_eval_value_invalid();
+	}
+
 	return xo_eval_value_from_ext(rv);
     }
 
