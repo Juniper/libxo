@@ -293,7 +293,9 @@ typedef struct xo_filter_data_ops_s {
      * that pass the test, in axis order, and returns -1 on failure.
      * xfdo_string_value and xfdo_node_name return a string valid until
      * the next call to the same op.  xfdo_variable_value is used before
-     * xfdo_variable_of when set.
+     * xfdo_variable_of when set; it gives XO_EVAL_EXT_ERROR for a name
+     * with no binding, which fails the evaluation ("the variable '$x'
+     * is undefined", with xee_str as an optional note).
      */
     xo_eval_ns_t (*xfdo_ns_alloc)(xo_filter_data_t *);
     void (*xfdo_ns_free)(xo_filter_data_t *, xo_eval_ns_t);
