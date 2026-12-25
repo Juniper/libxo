@@ -83,6 +83,32 @@ element that is a direct child of an element with any name, which
 must itself be a direct child of a
 .Li one
 element.
+.Pp
+An asterisk in place of a prefix
+.Pq Li *:name
+matches
+.Li name
+in any namespace, with or without a prefix:
+.Bd -literal -offset indent
+one/*:two[*:key == 5]
+.Ed
+.Pp
+Selects
+.Li two ,
+.Li a:two
+and
+.Li b:two
+elements under
+.Li one
+whose
+.Li key
+(or
+.Li x:key ,
+etc.) is 5.
+A plain name matches only the name as written, so
+.Li two
+does not match
+.Li a:two .
 .Ss Absolute and Relative Paths
 A path beginning with
 .Li /

@@ -1280,8 +1280,23 @@ xo_xparse_lexer (xo_xparse_data_t *xdp)
 		 */
 		if (xdp->xd_last > M_MULTIPLICATION_TEST_LAST)
 		    return L_STAR; /* It's the multiplication operator */
-		else
-		    return L_ASTERISK; /* It's a q_name (NCName) */
+
+		/*
+		 * "*:name" is a name test in any namespace.  Make it
+		 * one T_BARE, as "foo:*" is.  The name is an NCName,
+		 * so it ends at the next ':'.
+		 */
+		if (ch2 == ':'
+			&& (isalpha(ch3) || ch3 == '_' || (ch3 & 0x80))) {
+		    xdp->xd_cur += 1;	/* Skip the ':' */
+		    while (xdp->xd_cur < xdp->xd_len
+			    && xo_xparse_is_bare_char(xdp->xd_buf[xdp->xd_cur])
+			    && xdp->xd_buf[xdp->xd_cur] != ':')
+			xdp->xd_cur += 1;
+		    return T_BARE;
+		}
+
+		return L_ASTERISK; /* It's a q_name (NCName) */
 	    }
 
             if (ch1 == '.' && isdigit((int) ch2)) {

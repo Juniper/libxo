@@ -192,6 +192,9 @@ typedef uint8_t xo_eval_axis_t;
 /*
  * Node tests for xfdo_step.  XO_NTEST_PI is only reported by
  * xo_eval_path_steps; the evaluator doesn't pass it to xfdo_step.
+ * For XO_NTEST_NAME, xfdo_step gets the name as written ("ns:a");
+ * for XO_NTEST_NAME_ANY_NS, just the local name ("a" from "*:a"),
+ * which matches a node of that local name in any namespace or none.
  */
 typedef uint8_t xo_eval_ntest_t;
 #define XO_NTEST_NAME	1	/* A name */
@@ -200,6 +203,7 @@ typedef uint8_t xo_eval_ntest_t;
 #define XO_NTEST_NODE	4	/* "node()" */
 #define XO_NTEST_COMMENT 5	/* "comment()" */
 #define XO_NTEST_PI	6	/* "processing-instruction()" */
+#define XO_NTEST_NAME_ANY_NS 7	/* "*:name": the local name, any namespace */
 
 /*
  * The XPath context for xo_eval_prog_run_ctx and xo_eval_prog_run_nodes:
@@ -876,7 +880,8 @@ xo_eval_set_func_name (struct xo_xparse_data_s *xdp, ssize_t id,
  *   there are.  *absp says the path starts at the root, with "/" or
  *   "//".  A "//" isn't a step: XESF_DESCENDANT marks the step after
  *   it.  A name is split at its prefix ("ns:a" gives xes_prefix "ns",
- *   xes_prefix_len 2, xes_name "a").  Returns -1 for a path with a
+ *   xes_prefix_len 2, xes_name "a").  "*:a" gives XO_NTEST_NAME_ANY_NS,
+ *   with xes_name "a" and no prefix.  Returns -1 for a path with a
  *   primary base ("$v/a", "(a|b)/c") or a step we can't describe.
  */
 typedef uint8_t xo_eval_kind_t;
@@ -905,7 +910,7 @@ typedef struct xo_eval_step_s {
     xo_xesf_flags_t xes_flags;	/* XESF_* */
     const char *xes_prefix;	/* Namespace prefix, or NULL */
     size_t xes_prefix_len;	/* Length of xes_prefix */
-    const char *xes_name;	/* Local name (NTEST_NAME), or NULL */
+    const char *xes_name;	/* Local name (NTEST_NAME*), or NULL */
     ssize_t xes_pred;		/* First predicate, or 0 */
     int xes_pred_count;		/* Number of predicates */
 } xo_eval_step_t;

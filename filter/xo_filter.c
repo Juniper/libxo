@@ -93,6 +93,7 @@ typedef struct xo_tnode_s {
 #define XTNF_NOT	(1<<1)	/* "not" expression: deny on match */
 #define XTNF_ABSOLUTE	(1<<2)	/* Anchored at tree root (leading '/') */
 #define XTNF_WILDCARD	(1<<3)	/* Wildcard step ('*'): matches any tag */
+#define XTNF_ANY_NS	(1<<4)	/* "*:name" step: xtn_name is the local name */
 
 /*
  * The compiled trie: a flat node array plus the root sibling chain.
@@ -225,6 +226,75 @@ typedef struct xo_tmatch_s {
 } xo_tmatch_t;
 
 /*
+ * Return TRUE if the name test 'name' is "*:local", which matches the
+ * local name in any namespace, prefixed or not.
+ */
+static inline int
+xo_filter_is_any_ns (const char *name)
+{
+    return name && name[0] == '*' && name[1] == ':' && name[2] != '\0';
+}
+
+/*
+ * Return the local part of the name 'tag' ('tlen' bytes long), the
+ * part after its last ':', and set *llenp to its length.
+ */
+static const char *
+xo_filter_local_name (const char *tag, ssize_t tlen, ssize_t *llenp)
+{
+    for (ssize_t i = tlen - 1; i >= 0; i--) {
+	if (tag[i] == ':') {
+	    *llenp = tlen - i - 1;
+	    return tag + i + 1;
+	}
+    }
+
+    *llenp = tlen;
+    return tag;
+}
+
+/*
+ * Return TRUE if the name 'tag' passes the name test 'name'; both are
+ * single steps with explicit lengths.  "*:local" compares only the
+ * tag's local name.
+ */
+static int
+xo_filter_step_name_eq (const char *name, ssize_t nlen,
+			const char *tag, ssize_t tlen)
+{
+    if (nlen > 2 && name[0] == '*' && name[1] == ':') {
+	name += 2;
+	nlen -= 2;
+	tag = xo_filter_local_name(tag, tlen, &tlen);
+    }
+
+    return nlen == tlen && memcmp(name, tag, nlen) == 0;
+}
+
+/*
+ * Return TRUE if the buffered key or attribute name 'key' passes the
+ * name test 'name'.  Either may be a compound path ("a/b"), which is
+ * compared a step at a time, so any step may be a "*:local" test.
+ */
+static int
+xo_filter_key_name_eq (const char *name, const char *key)
+{
+    for (;;) {
+	ssize_t nlen = strcspn(name, "/");
+	ssize_t klen = strcspn(key, "/");
+
+	if (!xo_filter_step_name_eq(name, nlen, key, klen))
+	    return FALSE;
+
+	if (name[nlen] == '\0' || key[klen] == '\0')
+	    return name[nlen] == key[klen];
+
+	name += nlen + 1;
+	key += klen + 1;
+    }
+}
+
+/*
  * Allocate a trie node
  */
 static xo_trie_id_t
@@ -251,9 +321,10 @@ xo_trie_alloc_node (xo_trie_t *xtp)
 /*
  * Return (or create) the child of `parent` for one step of a pattern.
  * parent==0 means the root sibling list.  `flags` holds XTNF_WILDCARD
- * for a '*' step (name_id is then ignored) and XTNF_ABSOLUTE for the
- * first step of an absolute path; `pred` is the step's predicate (0
- * for none).
+ * for a '*' step (name_id is then ignored), XTNF_ANY_NS for a "*:name"
+ * step (name_id is the local name) and XTNF_ABSOLUTE for the first
+ * step of an absolute path; `pred` is the step's predicate (0 for
+ * none).
  *
  * Two steps share a node only when they are the same step: same name
  * (or both wildcards), and, at the root, both absolute or both
@@ -278,7 +349,7 @@ static xo_trie_id_t
 xo_trie_get_child (xo_trie_t *xtp, xo_trie_id_t parent, xo_name_id_t name_id,
 		   uint16_t flags, xo_xparse_node_id_t pred, uint32_t action)
 {
-    const uint16_t match_flags = XTNF_WILDCARD | XTNF_ABSOLUTE;
+    const uint16_t match_flags = XTNF_WILDCARD | XTNF_ANY_NS | XTNF_ABSOLUTE;
     xo_trie_id_t *listp = parent
 	? &xtp->xt_nodes[parent].xtn_child
 	: &xtp->xt_root;
@@ -345,13 +416,23 @@ xo_trie_insert (xo_trie_t *xtp, xo_xparse_data_t *xdp,
 	if (xnp->xn_type == L_ASTERISK) {
 	    step_flags = XTNF_WILDCARD;
 	} else if (xnp->xn_type == C_ELEMENT) {
-	    step_flags = 0;
+	    const char *nm = xo_xparse_str(xdp, xnp->xn_str);
+
+	    /*
+	     * A "*:name" step keeps just the local name, compared
+	     * against each tag's local name in xo_tnode_name_eq.  The
+	     * string table holds "*:name" whole, so the local name's
+	     * id is two bytes past it.
+	     */
+	    int skip = xo_filter_is_any_ns(nm) ? 2 : 0;
+	    step_flags = skip ? XTNF_ANY_NS : 0;
+
 	    if (xtp->xt_ops->xfdo_name_intern) {
-		const char *nm = xo_xparse_str(xdp, xnp->xn_str);
-		nid = xtp->xt_ops->xfdo_name_intern(xtp->xt_data, nm,
-						     nm ? (ssize_t) strlen(nm) : 0);
+		const char *lname = nm ? nm + skip : NULL;
+		nid = xtp->xt_ops->xfdo_name_intern(xtp->xt_data, lname,
+						     lname ? (ssize_t) strlen(lname) : 0);
 	    } else {
-		nid.ni_id = (uint32_t) xnp->xn_str;
+		nid.ni_id = (uint32_t) xnp->xn_str + skip;
 	    }
 	} else {
 	    continue;
@@ -1317,6 +1398,23 @@ xo_tmatch_note_pred (xo_filter_t *xfp, xo_tframe_t *frame,
 }
 
 /*
+ * Return TRUE if the trie node 'tn' accepts the element 'tag'.  A
+ * "*:name" node compares only the tag's local name.
+ */
+static inline int
+xo_tnode_name_eq (xo_filter_data_ops_t *ops, xo_filter_data_t *dp,
+		  xo_tnode_t *tn, const char *tag, ssize_t tlen)
+{
+    if (tn->xtn_flags & XTNF_WILDCARD)
+	return TRUE;
+
+    if (tn->xtn_flags & XTNF_ANY_NS)
+	tag = xo_filter_local_name(tag, tlen, &tlen);
+
+    return ops->xfdo_name_eq(dp, tn->xtn_name, tag, tlen);
+}
+
+/*
  * Set the initial state of a new slot 's' in 'frame' for trie node
  * 'tn'.  'cond' means the parent slot is itself conditional or
  * pending, making any match here conditional on it.
@@ -1419,8 +1517,7 @@ xo_tmatch_open (xo_handle_t *xop, xo_filter_t *xfp,
 	for (xo_trie_id_t cid = ptn->xtn_child; cid;
 		     cid = xtp->xt_nodes[cid].xtn_sibling) {
 	    xo_tnode_t *tn = &xtp->xt_nodes[cid];
-	    if (!(tn->xtn_flags & XTNF_WILDCARD) &&
-		    !ops->xfdo_name_eq(dp, tn->xtn_name, tag, tlen))
+	    if (!xo_tnode_name_eq(ops, dp, tn, tag, tlen))
 		continue;
 
 	    uint32_t position = xo_tframe_child_position(parent, cid);
@@ -1441,8 +1538,7 @@ xo_tmatch_open (xo_handle_t *xop, xo_filter_t *xfp,
 	if ((tn->xtn_flags & XTNF_ABSOLUTE) && xtmp->xtm_depth != 1)
 	    continue;
 
-	if (!(tn->xtn_flags & XTNF_WILDCARD) &&
-		!ops->xfdo_name_eq(dp, tn->xtn_name, tag, tlen))
+	if (!xo_tnode_name_eq(ops, dp, tn, tag, tlen))
 	    continue;
 
 	/* Avoid duplicating a node already added via parent descent */
@@ -2156,7 +2252,7 @@ xo_filter_key_find (xo_filter_t *xfp UNUSED,
 	    break;
 
 	xo_ssize_t klen = strlen(cp);
-	if (xo_streq(tag, cp))	/* Match! */
+	if (xo_filter_key_name_eq(tag, cp))	/* Match! */
 	    match = cp + klen + 1; /* An answer, but keep looking */
 
 	xo_ssize_t vlen = strlen(cp + klen + 1);
@@ -2183,7 +2279,7 @@ xo_filter_attr_find (xo_filter_t *xfp UNUSED,
 	    break;
 
 	xo_ssize_t klen = strlen(cp);
-	if (xo_streq(tag, cp))
+	if (xo_filter_key_name_eq(tag, cp))
 	    match = cp + klen + 1;
 
 	xo_ssize_t vlen = strlen(cp + klen + 1);
@@ -6760,6 +6856,11 @@ xo_eval_step_info (xo_xparse_data_t *xdp, xo_xparse_node_t *xnp,
     if (*ntestp == XO_NTEST_NAME && name == NULL)
 	return -1;
 
+    if (*ntestp == XO_NTEST_NAME && xo_filter_is_any_ns(name)) {
+	*ntestp = XO_NTEST_NAME_ANY_NS;
+	name += 2;		/* Skip the "*:" */
+    }
+
     if (axis_name) {
 	axis = xo_eval_axis_lookup(axis_name);
 	if (axis == 0)
@@ -9329,8 +9430,7 @@ xo_filter_pred_needs (xo_xparse_data_t *xdp, xo_filter_t *xfp,
 	xnp = xo_xparse_node(xdp, id);
 	if (xnp->xn_type == want_type) {
 	    const char *str = xo_xparse_str(xdp, xnp->xn_str);
-	    xo_ssize_t slen = strlen(str);
-	    if (slen == tlen && memcmp(str, tag, slen) == 0)
+	    if (xo_filter_step_name_eq(str, strlen(str), tag, tlen))
 		return TRUE;
 	} else if (xnp->xn_type == C_ABSOLUTE) {
 	    /* Nothing to do, just handle the next node (xn_next) */
