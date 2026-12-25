@@ -1,0 +1,383 @@
+main: input '#'
+main: input '# "*:name" name tests: the local name in any namespace, prefixed or'
+main: input '# not.  "two", "a:two" and "b:two" all match "*:two"; "twox" and'
+main: input '# "a:twox" don't.  Plain "*", "name" and "ns:*" are here too, to show'
+main: input '# they're unchanged.'
+main: input '#'
+main: input ''
+main: input '# Test 1: steps'
+main: input 'v *:two'
+view: '*:two'
+  C_PATH
+      C_ELEMENT [*:two]
+  info: path, node 3
+  alts: 1
+    alt 0: node 3
+    steps: 1
+      0: node 1, child::name-any-ns name 'two'
+main: status: zero
+main: input 'v one/*:two'
+view: 'one/*:two'
+  C_PATH
+      C_ELEMENT [one]
+      C_ELEMENT [*:two]
+  info: path, node 5
+  alts: 1
+    alt 0: node 5
+    steps: 2
+      0: node 1, child::name name 'one'
+      1: node 3, child::name-any-ns name 'two'
+main: status: zero
+main: input 'v //*:two'
+view: '//*:two'
+  C_PATH
+      C_DESCENDANT [//]
+      C_ELEMENT [*:two]
+  info: path, node 4
+  alts: 1
+    alt 0: node 4
+    steps: 1 absolute
+      0: node 2, // child::name-any-ns name 'two'
+main: status: zero
+main: input 'v @*:n'
+view: '@*:n'
+  C_ATTRIBUTE [*:n]
+  info: path, node 2
+  alts: 1
+    alt 0: node 2
+    steps: 1
+      0: node 2, attribute::name-any-ns name 'n'
+main: status: zero
+main: input 'v one/*:two/@*:n'
+view: 'one/*:two/@*:n'
+  C_PATH
+      C_ELEMENT [one]
+      C_ELEMENT [*:two]
+      C_ATTRIBUTE [*:n]
+  info: path, node 8
+  alts: 1
+    alt 0: node 8
+    steps: 3
+      0: node 1, child::name name 'one'
+      1: node 3, child::name-any-ns name 'two'
+      2: node 6, attribute::name-any-ns name 'n'
+main: status: zero
+main: input 'v child::*:two'
+view: 'child::*:two'
+  C_PATH
+      C_ELEMENT [*:two]
+          T_AXIS_NAME [child]
+  info: path, node 5
+  alts: 1
+    alt 0: node 5
+    steps: 1
+      0: node 3, child::name-any-ns name 'two'
+main: status: zero
+main: input 'v *:two[*:k = 5]'
+view: '*:two[*:k = 5]'
+  C_PATH
+      C_ELEMENT [*:two]
+          C_PREDICATE
+              L_EQUALS [=]
+                  C_PATH
+                      C_ELEMENT [*:k]
+                  T_NUMBER [5]
+  info: path, node 9
+  alts: 1
+    alt 0: node 9
+    steps: 1
+      0: node 1, child::name-any-ns name 'two', preds 1 from 2
+main: status: zero
+main: input 'v a:*'
+view: 'a:*'
+  C_PATH
+      C_ELEMENT [a:*]
+  info: path, node 3
+  alts: 1
+    alt 0: node 3
+    steps: 1
+      0: node 1, child::star prefix 'a'
+main: status: zero
+main: input 'v *'
+view: '*'
+  C_PATH
+      L_ASTERISK [*]
+  info: path, node 3
+  alts: 1
+    alt 0: node 3
+    steps: 1
+      0: node 1, child::star
+main: status: zero
+main: input ''
+main: input '# Test 2: a "*:name" step'
+main: input '?one/*:two'
+adding filter: 'one/*:two'
+added filter: 0
+--- 0: 5
+    000005: type 74 (C_PATH), str 0 [], contents 1, next 0, prev 0
+        000001: type 70 (C_ELEMENT), str 1 [one], contents 0, next 3, prev 0
+        000003: type 70 (C_ELEMENT), str 7 [*:two], contents 0, next 0, prev 1
+main: status: zero
+main: input '+one'
+main: work: rc: 6
+main: status: track
+main: input '+two'
+main: work: rc: 8
+main: status: full
+main: input '=data 1'
+main: field: 'data'='1'
+main: work: rc: 19
+main: status: full
+main: input '-two'
+main: status: track
+main: input '+a:two'
+xpath_01: invalid container name: 'a:two'
+main: work: rc: 10
+main: status: full
+main: input '=data 2'
+main: field: 'data'='2'
+main: work: rc: 19
+main: status: full
+main: input '-a:two'
+main: status: track
+main: input '+b:two'
+xpath_01: invalid container name: 'b:two'
+main: work: rc: 10
+main: status: full
+main: input '=data 3'
+main: field: 'data'='3'
+main: work: rc: 19
+main: status: full
+main: input '-b:two'
+main: status: track
+main: input '+twox'
+main: work: rc: 9
+main: status: track
+main: input '=data 4'
+main: field: 'data'='4'
+main: status: track
+main: input '-twox'
+main: status: track
+main: input '+a:twox'
+xpath_01: invalid container name: 'a:twox'
+main: work: rc: 11
+main: status: track
+main: input '=data 5'
+main: field: 'data'='5'
+main: status: track
+main: input '-a:twox'
+main: status: track
+main: input '-one'
+main: status: track
+main: input 'r'
+main: status: zero
+main: input ''
+main: input '# Test 3: "*:name" as the first step of a relative path'
+main: input '?*:two'
+adding filter: '*:two'
+added filter: 0
+--- 0: 3
+    000003: type 74 (C_PATH), str 0 [], contents 1, next 0, prev 0
+        000001: type 70 (C_ELEMENT), str 1 [*:two], contents 0, next 0, prev 0
+main: status: zero
+main: input '+zero'
+main: work: rc: 7
+main: status: track
+main: input '+one'
+main: work: rc: 8
+main: status: track
+main: input '+a:two'
+xpath_01: invalid container name: 'a:two'
+main: work: rc: 12
+main: status: full
+main: input '=data 1'
+main: field: 'data'='1'
+main: work: rc: 21
+main: status: full
+main: input '-a:two'
+main: status: track
+main: input '-one'
+main: status: track
+main: input '+two'
+main: work: rc: 8
+main: status: full
+main: input '=data 2'
+main: field: 'data'='2'
+main: work: rc: 19
+main: status: full
+main: input '-two'
+main: status: track
+main: input '-zero'
+main: status: track
+main: input 'r'
+main: status: zero
+main: input ''
+main: input '# Test 4: "*:name" in a predicate, on a key with or without a prefix'
+main: input '?one/*:two[*:k == 5]'
+adding filter: 'one/*:two[*:k == 5]'
+added filter: 0
+--- 0: 11
+    000011: type 74 (C_PATH), str 0 [], contents 1, next 0, prev 0
+        000001: type 70 (C_ELEMENT), str 1 [one], contents 0, next 3, prev 0
+        000003: type 70 (C_ELEMENT), str 7 [*:two], contents 4, next 0, prev 1
+            000004: type 75 (C_PREDICATE), str 0 [], contents 6, next 0, prev 0
+                000006: type 14 (L_EQUALS), str 19 [==], contents 7, next 0, prev 0
+                    000007: type 74 (C_PATH), str 0 [], contents 5, next 8, prev 0
+                        000005: type 70 (C_ELEMENT), str 15 [*:k], contents 0, next 0, prev 0
+                    000008: type 53 (T_NUMBER), str 22 [5], contents 0, next 0, prev 7
+main: status: zero
+main: input '+one'
+xpath_01: duplicate sibling name: 'one'
+main: work: rc: 6
+main: status: track
+main: input '+a:two'
+xpath_01: invalid container name: 'a:two'
+main: work: rc: 10
+main: status: predicate
+main: input '$x:k 5'
+main: key: 'x:k'='5'
+xpath_01: invalid field name: 'x:k'
+main: work: rc: 17
+main: status: full
+main: input '=data 1'
+main: field: 'data'='1'
+main: work: rc: 19
+main: status: full
+main: input '-a:two'
+main: status: track
+main: input '+two'
+main: work: rc: 8
+main: status: predicate
+main: input '$k 5'
+main: key: 'k'='5'
+main: work: rc: 13
+main: status: full
+main: input '=data 2'
+main: field: 'data'='2'
+main: work: rc: 19
+main: status: full
+main: input '-two'
+main: status: track
+main: input '+b:two'
+xpath_01: invalid container name: 'b:two'
+main: work: rc: 10
+main: status: predicate
+main: input '$k 6'
+main: key: 'k'='6'
+main: work: rc: 13
+main: status: track
+main: input '=data 3'
+main: field: 'data'='3'
+main: status: track
+main: input '-b:two'
+main: status: track
+main: input '-one'
+main: status: track
+main: input 'r'
+main: status: zero
+main: input ''
+main: input '# Test 5: regression: plain "*" matches every child'
+main: input '?one/*'
+adding filter: 'one/*'
+added filter: 0
+--- 0: 5
+    000005: type 74 (C_PATH), str 0 [], contents 1, next 0, prev 0
+        000001: type 70 (C_ELEMENT), str 1 [one], contents 0, next 3, prev 0
+        000003: type 46 (L_ASTERISK), str 7 [*], contents 0, next 0, prev 1
+main: status: zero
+main: input '+one'
+main: work: rc: 6
+main: status: track
+main: input '+two'
+main: work: rc: 8
+main: status: full
+main: input '=data 1'
+main: field: 'data'='1'
+main: work: rc: 19
+main: status: full
+main: input '-two'
+main: status: track
+main: input '+a:two'
+xpath_01: invalid container name: 'a:two'
+main: work: rc: 10
+main: status: full
+main: input '=data 2'
+main: field: 'data'='2'
+main: work: rc: 19
+main: status: full
+main: input '-a:two'
+main: status: track
+main: input '-one'
+main: status: track
+main: input 'r'
+main: status: zero
+main: input ''
+main: input '# Test 6: regression: a plain name matches only that name as written'
+main: input '?one/two'
+adding filter: 'one/two'
+added filter: 0
+--- 0: 5
+    000005: type 74 (C_PATH), str 0 [], contents 1, next 0, prev 0
+        000001: type 70 (C_ELEMENT), str 1 [one], contents 0, next 3, prev 0
+        000003: type 70 (C_ELEMENT), str 7 [two], contents 0, next 0, prev 1
+main: status: zero
+main: input '+one'
+main: work: rc: 6
+main: status: track
+main: input '+two'
+main: work: rc: 8
+main: status: full
+main: input '=data 1'
+main: field: 'data'='1'
+main: work: rc: 19
+main: status: full
+main: input '-two'
+main: status: track
+main: input '+a:two'
+xpath_01: invalid container name: 'a:two'
+main: work: rc: 10
+main: status: track
+main: input '=data 2'
+main: field: 'data'='2'
+main: status: track
+main: input '-a:two'
+main: status: track
+main: input '-one'
+main: status: track
+main: input 'r'
+main: status: zero
+main: input ''
+main: input '# Test 7: regression: a prefixed name matches only that name as written'
+main: input '?one/a:two'
+adding filter: 'one/a:two'
+added filter: 0
+--- 0: 5
+    000005: type 74 (C_PATH), str 0 [], contents 1, next 0, prev 0
+        000001: type 70 (C_ELEMENT), str 1 [one], contents 0, next 3, prev 0
+        000003: type 70 (C_ELEMENT), str 7 [a:two], contents 0, next 0, prev 1
+main: status: zero
+main: input '+one'
+main: work: rc: 6
+main: status: track
+main: input '+two'
+main: work: rc: 8
+main: status: track
+main: input '=data 1'
+main: field: 'data'='1'
+main: status: track
+main: input '-two'
+main: status: track
+main: input '+a:two'
+xpath_01: invalid container name: 'a:two'
+main: work: rc: 10
+main: status: full
+main: input '=data 2'
+main: field: 'data'='2'
+main: work: rc: 19
+main: status: full
+main: input '-a:two'
+main: status: track
+main: input '-one'
+main: status: track
+main: input 'r'
+main: status: zero

@@ -271,7 +271,7 @@ print_steps (xo_xparse_data_t *xdp, xo_xparse_node_id_t id)
 	"following-sibling", "preceding-sibling",
     };
     static const char *ntests[] = {
-	"?", "name", "star", "text", "node", "comment", "pi",
+	"?", "name", "star", "text", "node", "comment", "pi", "name-any-ns",
     };
     xo_eval_step_t steps[16];
     int abs;

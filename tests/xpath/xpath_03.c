@@ -446,6 +446,17 @@ data_test (xo_filter_data_t *dp, xo_eval_node_t id, xo_eval_axis_t axis,
 	return tnp->tn_kind == principal
 	    && (ssize_t) strlen(tnp->tn_name) == len
 	    && strncmp(tnp->tn_name, name, len) == 0;
+
+    case XO_NTEST_NAME_ANY_NS:
+	if (tnp->tn_kind != principal)	/* Text nodes have no name */
+	    return FALSE;
+
+	/* The tree keeps names as written, so the local name follows ':' */
+	const char *local = strrchr(tnp->tn_name, ':');
+	local = local ? local + 1 : tnp->tn_name;
+
+	return (ssize_t) strlen(local) == len
+	    && strncmp(local, name, len) == 0;
     }
 
     return FALSE;

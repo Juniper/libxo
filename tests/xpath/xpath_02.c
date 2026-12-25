@@ -490,7 +490,9 @@ node_string_value (xo_buffer_t *xbp, node_t *np)
 /*
  * Find one step under np: an attribute ("@x"), a key, a field or a
  * child element.  Keys and attributes come back as their value via
- * *valp; elements and fields come back as a node.
+ * *valp; elements and fields come back as a node.  A "*:x" step
+ * matches "x" in any namespace; names are kept as written, so that's
+ * the part after the last ':'.
  */
 static node_t *
 node_step (node_t *np, const char *step, ssize_t slen, const char **valp)
@@ -501,12 +503,25 @@ node_step (node_t *np, const char *step, ssize_t slen, const char **valp)
 	slen -= 1;
     }
 
+    int any_ns = (slen > 2 && step[0] == '*' && step[1] == ':');
+    if (any_ns) {
+	step += 2;
+	slen -= 2;
+    }
+
     for (int i = 0; i < np->n_items_count; i++) {
 	item_t *ip = &np->n_items[i];
 	const char *name = ip->it_child ? ip->it_child->n_tag : ip->it_name;
 
 	if (want_attr != (ip->it_kind == IT_ATTR))
 	    continue;
+
+	if (any_ns) {
+	    const char *colon = strrchr(name, ':');
+	    if (colon)
+		name = colon + 1;
+	}
+
 	if (strncmp(name, step, slen) != 0 || name[slen] != '\0')
 	    continue;
 

@@ -1,0 +1,43 @@
+<doc><item n="1">one</item><a:item n="2" a:n="22">two</a:item><b:item n="3">three</b:item><itemx n="4">four</itemx><a:sub><item n="5">five</item><a:itemx n="6">six</a:itemx></a:sub></doc>
+%%
+#
+# "*:name" name tests: the local name in any namespace, prefixed or
+# not.  The tree keeps names as written, so a prefixed name is one
+# with a ':'.  xsltproc has no "*:name" (it's not XPath 1.0), so this
+# input isn't run under test-xsltproc.
+#
+# Element and attribute steps
+doc/*:item
+doc/*:item/@n
+doc/*:item/@*:n
+doc/*:sub/*:item
+doc/*:sub/*:itemx
+doc/*:itemx
+doc/*:nothing
+count(doc/*:item)
+# Other axes
+//*:item
+doc//*:itemx
+descendant::*:item
+child::*:doc/child::*:item
+//text()/parent::*:item
+//*:sub/item/ancestor::*:doc
+doc/item/following-sibling::*:item
+# Predicates
+doc/*:item[@n > 1]/@n
+doc/*:item[@*:n = 22]
+doc/*[self::*:item]
+//*:item[last()]
+# A "*" after a step or ']' is still the multiplication operator
+doc/*:item[1] * 2
+count(doc/*:item)*2
+# Regression: "*", plain names and prefixed names are unchanged
+doc/*
+doc/item
+doc/a:item
+doc/item/@*
+# Match patterns
+match *:item ;; boolean(self::*:item)
+match doc/*:item ;; boolean(self::*:item[parent::doc])
+match *:sub/*:item ;; boolean(self::*:item[parent::*:sub])
+match @*:n ;; count(. | ../@*:n) = count(../@*:n)
