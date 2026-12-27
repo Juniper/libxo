@@ -190,11 +190,11 @@ typedef uint8_t xo_eval_axis_t;
 #define XO_AXIS_PRECEDING_SIBLING	10
 
 /*
- * Node tests for xfdo_step.  XO_NTEST_PI is only reported by
- * xo_eval_path_steps; the evaluator doesn't pass it to xfdo_step.
- * For XO_NTEST_NAME, xfdo_step gets the name as written ("ns:a");
- * for XO_NTEST_NAME_ANY_NS, just the local name ("a" from "*:a"),
- * which matches a node of that local name in any namespace or none.
+ * Node tests for xfdo_step.  For XO_NTEST_NAME, xfdo_step gets the
+ * name as written ("ns:a"); for XO_NTEST_NAME_ANY_NS, just the local
+ * name ("a" from "*:a"), which matches a node of that local name in
+ * any namespace or none.  For XO_NTEST_PI, it gets the target from
+ * processing-instruction("t"), or NULL for any target.
  */
 typedef uint8_t xo_eval_ntest_t;
 #define XO_NTEST_NAME	1	/* A name */
@@ -707,6 +707,11 @@ typedef uint8_t xo_eval_reach_t;
 #define XO_REACH_SUBTREE	(1<<0)	/* Descendants of the context node */
 #define XO_REACH_SPINE		(1<<1)	/* Ancestors' names and attributes */
 #define XO_REACH_OTHER		(1<<2)	/* Anything else */
+#define XO_REACH_MISC		(1<<3)	/* Only from xrh_body: the body
+					   reads comments or PIs */
+
+/* 'value' for nodes that are copied, so their subtrees' misc is read */
+#define XO_REACH_VALUE_COPY	2
 
 xo_eval_reach_t
 xo_eval_reach (struct xo_xparse_data_s *xdp, ssize_t root, int value,
@@ -720,7 +725,9 @@ xo_eval_reach (struct xo_xparse_data_s *xdp, ssize_t root, int value,
  *   xrh_body returns the body's reach relative to the call's context
  *   node, which is added to the reach of the arguments; it returns
  *   XO_REACH_SELF for a function it doesn't know.  For XO_REACH_OTHER,
- *   it may set *whyp to say why.  The hook is not copied, so it must
+ *   it may set *whyp to say why.  XO_REACH_MISC says the body reads
+ *   misc (see xrn_misc_fn), which counts as all misc in the call's
+ *   context's subtree.  The hook is not copied, so it must
  *   outlive its use; NULL removes it.
  */
 typedef xo_eval_reach_t (*xo_eval_reach_body_func_t)(void *opaque,
@@ -760,9 +767,26 @@ xo_eval_reach_set_hook (struct xo_xparse_data_s *xdp,
  *   xrn_known saying how many are known; a deeper level's read is
  *   reported as the whole subtree at the last known one.  Nothing is
  *   reported for a path that starts at a variable.
+ *
+ *   If xrn_misc_fn is set, it is told which comments and processing
+ *   instructions ("misc") the expression reads.  A path reads misc
+ *   when its last step is comment(), processing-instruction() or
+ *   node() on the child axis, giving (names, count, FALSE) for the
+ *   misc children of the step's parent, or on a descendant axis,
+ *   giving (names, count, TRUE) for all misc in its subtree.  With
+ *   XO_REACH_VALUE_COPY, a path's nodes are copied, so all misc in
+ *   their subtrees is read.  A count of -1 means the place isn't
+ *   known: 'var' then names the variable (without "$") the nodes
+ *   come from, or is NULL for a read that may lie anywhere.  On
+ *   entry, xrn_var names the variable the context's nodes come from,
+ *   when xrn_known is -1; on return, the variable the result comes
+ *   from.  Either may be NULL.
  */
 typedef void (*xo_eval_reach_fn_t)(void *opaque, const char **names,
 				   int count, int all);
+typedef void (*xo_eval_reach_misc_func_t)(void *opaque, const char **names,
+					  int count, int all,
+					  const char *var);
 
 #define XO_REACH_NAMES_MAX 32	/* Levels named below the base node */
 
@@ -771,6 +795,8 @@ typedef struct xo_eval_reach_names_s {
     void *xrn_opaque;		/* Passed to xrn_fn */
     const char **xrn_names;	/* XO_REACH_NAMES_MAX entries */
     int xrn_known;		/* Names known in xrn_names, or -1 for none */
+    xo_eval_reach_misc_func_t xrn_misc_fn; /* Called for each misc read */
+    const char *xrn_var;	/* Variable the nodes come from, or NULL */
 } xo_eval_reach_names_t;
 
 xo_eval_reach_t
@@ -910,7 +936,8 @@ typedef struct xo_eval_step_s {
     xo_xesf_flags_t xes_flags;	/* XESF_* */
     const char *xes_prefix;	/* Namespace prefix, or NULL */
     size_t xes_prefix_len;	/* Length of xes_prefix */
-    const char *xes_name;	/* Local name (NTEST_NAME*), or NULL */
+    const char *xes_name;	/* Local name (NTEST_NAME*), a PI's
+				   target (NTEST_PI), or NULL */
     ssize_t xes_pred;		/* First predicate, or 0 */
     int xes_pred_count;		/* Number of predicates */
 } xo_eval_step_t;

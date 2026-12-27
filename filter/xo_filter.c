@@ -6834,6 +6834,15 @@ xo_eval_step_info (xo_xparse_data_t *xdp, xo_xparse_node_t *xnp,
 	*ntestp = XO_NTEST_COMMENT;
 	break;
 
+    case K_PROCESSING_INSTRUCTION:
+	/* The name is the target's, from the literal, if given */
+	*ntestp = XO_NTEST_PI;
+	if (xo_xparse_node_type(xdp, pred) == T_QUOTED) {
+	    name = xo_xparse_str(xdp, xo_xparse_node_str(xdp, pred));
+	    pred = xo_xparse_node(xdp, pred)->xn_next;
+	}
+	break;
+
     case L_DOT:
 	axis = XO_AXIS_SELF;
 	*ntestp = XO_NTEST_NODE;
@@ -7621,8 +7630,7 @@ xo_eval_compile_pattern (xo_xparse_data_t *xdp, xo_xparse_node_id_t alt,
 	/* An attribute step can only be the last */
 	int attr = (xesp->xes_axis == XO_AXIS_ATTRIBUTE && i == count - 1);
 
-	if ((xesp->xes_axis != XO_AXIS_CHILD && !attr)
-		|| xesp->xes_ntest == XO_NTEST_PI) {
+	if (xesp->xes_axis != XO_AXIS_CHILD && !attr) {
 	    xo_eval_compile_fail(dp, ops, xdp, xesp->xes_node,
 				  "unsupported step in match pattern (%s)",
 				  xo_xparse_fancy_token_name(
@@ -7886,11 +7894,13 @@ typedef struct xo_eval_reach_state_s {
     const char **xrs_names;
     int xrs_known;
     int xrs_lost;
+    const char *xrs_var;	/* Variable the context's nodes come from */
     const char **xrs_top_names;
     int xrs_top_known;
     int xrs_top_depth;
     const char *xrs_last_names[XO_REACH_NAMES_MAX];
     int xrs_last_known;
+    const char *xrs_last_var;	/* Variable the last path started at */
 } xo_eval_reach_state_t;
 
 /* A level above the base node: somewhere on its spine */
@@ -8002,6 +8012,89 @@ xo_eval_reach_report (xo_eval_reach_state_t *xrsp, const char **names,
     xrnp->xrn_fn(xrnp->xrn_opaque, names, level, all);
 }
 
+/*
+ * Report a read of misc (comments and PIs): the misc children of the
+ * node at 'level' below the base node, named by names[0 .. level - 1],
+ * or all misc in its subtree if 'all' is set.  Past what is known of
+ * the names, it is all misc at the last known level.  With no known
+ * place, the nodes come from 'var', or from anywhere if it's NULL.
+ */
+static void
+xo_eval_reach_misc (xo_eval_reach_state_t *xrsp, const char **names,
+		    int known, int lost, int level, int all, const char *var)
+{
+    xo_eval_reach_names_t *xrnp = xrsp->xrs_namesp;
+
+    if (xrnp == NULL || xrnp->xrn_misc_fn == NULL)
+	return;
+
+    if (known < 0 || level < 0) {
+	xrnp->xrn_misc_fn(xrnp->xrn_opaque, names, -1, TRUE, var);
+	return;
+    }
+
+    if (lost || level > known) {
+	if (level > known)
+	    level = known;
+	all = TRUE;
+    }
+
+    xrnp->xrn_misc_fn(xrnp->xrn_opaque, names, level, all, NULL);
+}
+
+/*
+ * Return TRUE if the expression chained from 'id' (only 'id' itself
+ * when 'single' is set) has a node test that can select misc.
+ */
+static int
+xo_eval_reach_has_misc (xo_xparse_data_t *xdp, xo_xparse_node_id_t id,
+			int single)
+{
+    for ( ; id; id = single ? 0 : xo_xparse_node(xdp, id)->xn_next) {
+	xo_xparse_node_t *xnp = xo_xparse_node(xdp, id);
+
+	if (xnp->xn_type == K_COMMENT || xnp->xn_type == K_NODE
+		|| xnp->xn_type == K_PROCESSING_INSTRUCTION)
+	    return TRUE;
+
+	if (xnp->xn_contents
+		&& xo_eval_reach_has_misc(xdp, xnp->xn_contents, FALSE))
+	    return TRUE;
+    }
+
+    return FALSE;
+}
+
+/*
+ * A path that leaves the reach doesn't say where its nodes land, so
+ * if it can read misc (it has a node test for it, or it is copied),
+ * the read may be anywhere.
+ */
+static void
+xo_eval_reach_misc_far (xo_eval_reach_state_t *xrsp, xo_xparse_node_id_t id,
+			int single, int value)
+{
+    if (value == XO_REACH_VALUE_COPY
+	    || xo_eval_reach_has_misc(xrsp->xrs_xdp, id, single))
+	xo_eval_reach_misc(xrsp, NULL, -1, FALSE, -1, TRUE, NULL);
+}
+
+/*
+ * Return TRUE if a step on 'axis' with 'ntest' can select misc: a
+ * comment(), processing-instruction() or node() test on the child or a
+ * descendant axis.  The other axes lead to elements or attributes.
+ */
+static int
+xo_eval_reach_misc_step (xo_eval_axis_t axis, xo_eval_ntest_t ntest)
+{
+    if (ntest != XO_NTEST_COMMENT && ntest != XO_NTEST_PI
+	    && ntest != XO_NTEST_NODE)
+	return FALSE;
+
+    return (axis == XO_AXIS_CHILD || axis == XO_AXIS_DESCENDANT
+	    || axis == XO_AXIS_DESCENDANT_OR_SELF);
+}
+
 /* Where nodes at 'level' below the base node lie, as one reach bit */
 static xo_eval_reach_t
 xo_eval_reach_level_where (int level)
@@ -8020,7 +8113,8 @@ xo_eval_reach_level_where (int level)
  */
 static xo_eval_reach_t
 xo_eval_reach_pred (xo_eval_reach_state_t *xrsp, xo_xparse_node_id_t pred,
-		    int level, const char **names, int known, int lost)
+		    int level, const char **names, int known, int lost,
+		    const char *var)
 {
     xo_xparse_data_t *xdp = xrsp->xrs_xdp;
     xo_xparse_node_id_t contents = xo_xparse_node_contents(xdp, pred);
@@ -8029,11 +8123,13 @@ xo_eval_reach_pred (xo_eval_reach_state_t *xrsp, xo_xparse_node_id_t pred,
     const char **saved_names = xrsp->xrs_names;
     int saved_known = xrsp->xrs_known;
     int saved_lost = xrsp->xrs_lost;
+    const char *saved_var = xrsp->xrs_var;
     xo_eval_reach_t reach;
 
     xrsp->xrs_names = names;
     xrsp->xrs_known = known;
     xrsp->xrs_lost = lost;
+    xrsp->xrs_var = var;
 
     if (level >= 0) {
 	xrsp->xrs_depth = level;
@@ -8051,6 +8147,7 @@ xo_eval_reach_pred (xo_eval_reach_state_t *xrsp, xo_xparse_node_id_t pred,
     xrsp->xrs_names = saved_names;
     xrsp->xrs_known = saved_known;
     xrsp->xrs_lost = saved_lost;
+    xrsp->xrs_var = saved_var;
     return reach;
 }
 
@@ -8086,14 +8183,30 @@ xo_eval_reach_path (xo_eval_reach_state_t *xrsp, xo_xparse_node_id_t id,
     int doc_depth = xrsp->xrs_doc_depth;
     int absolute = (type == C_ABSOLUTE || type == C_DESCENDANT);
     int at_doc = absolute;
+    xo_xparse_node_id_t first = id;
+    const char *var = (known < 0) ? xrsp->xrs_var : NULL;
+
+    /*
+     * The last step decides whether misc is read, and where: the
+     * level and names before it are the misc's parent's.
+     */
+    int misc = FALSE;
+    int misc_other = FALSE;	/* The steps start from outside the reach */
+    xo_eval_axis_t misc_axis = 0;
+    int misc_level = 0;
+    int misc_known = -1;
+    int misc_lost = FALSE;
 
     if (known > 0)
 	memcpy(names, xrsp->xrs_names, known * sizeof(names[0]));
 
     xrsp->xrs_level = XO_REACH_LEVEL_SPINE;
+    xrsp->xrs_last_var = NULL;
 
-    if (type == C_DESCENDANT && doc_depth != 0)
+    if (type == C_DESCENDANT && doc_depth != 0) {
+	xo_eval_reach_misc_far(xrsp, first, single, value);
 	return xo_eval_reach_other(xrsp, id, "\"//\" from the root");
+    }
 
     if (absolute) {
 	/*
@@ -8114,6 +8227,7 @@ xo_eval_reach_path (xo_eval_reach_state_t *xrsp, xo_xparse_node_id_t id,
 	 * nodes are taken to be in the subtree, at level 0 or below.
 	 */
 	reach = xo_eval_reach_node(xrsp, id, FALSE);
+	misc_other = (reach & XO_REACH_OTHER) ? TRUE : FALSE;
 	xo_eval_reach_t where = xo_eval_reach_where(reach);
 	if (where == XO_REACH_SPINE)
 	    level = XO_REACH_LEVEL_SPINE;
@@ -8142,6 +8256,9 @@ xo_eval_reach_path (xo_eval_reach_state_t *xrsp, xo_xparse_node_id_t id,
 
 	if (type == T_VAR) {
 	    known = -1;
+	    var = xo_xparse_str(xdp, pnp->xn_str);
+	    if (var && var[0] == '$')
+		var += 1;
 	} else if (fname && xo_streq(fname, "current")
 		   && pnp->xn_contents == 0) {
 	    level = xrsp->xrs_top_depth;
@@ -8158,7 +8275,8 @@ xo_eval_reach_path (xo_eval_reach_state_t *xrsp, xo_xparse_node_id_t id,
 
 	for ( ; id && xo_xparse_node_type(xdp, id) == C_PREDICATE;
 	      id = xo_xparse_node(xdp, id)->xn_next)
-	    reach |= xo_eval_reach_pred(xrsp, id, level, names, known, lost);
+	    reach |= xo_eval_reach_pred(xrsp, id, level, names, known, lost,
+					var);
     } else {
 	reach |= xo_eval_reach_level_where(level);
     }
@@ -8174,9 +8292,11 @@ xo_eval_reach_path (xo_eval_reach_state_t *xrsp, xo_xparse_node_id_t id,
 	    continue;
 
 	last = id;
-	if (xo_eval_step_info(xdp, xnp, &axis, &ntest, &name, &pred) < 0)
+	if (xo_eval_step_info(xdp, xnp, &axis, &ntest, &name, &pred) < 0) {
+	    xo_eval_reach_misc_far(xrsp, first, single, value);
 	    return reach | xo_eval_reach_other(xrsp, id,
 					xo_eval_reach_axis_why(xrsp, xnp));
+	}
 
 	/*
 	 * Below the base, a sibling is a child of the parent, which is
@@ -8190,6 +8310,12 @@ xo_eval_reach_path (xo_eval_reach_state_t *xrsp, xo_xparse_node_id_t id,
 		known = level;
 	    axis = XO_AXIS_CHILD;
 	}
+
+	misc = xo_eval_reach_misc_step(axis, ntest);
+	misc_axis = axis;
+	misc_level = level;
+	misc_known = known;
+	misc_lost = lost;
 
 	switch (axis) {
 	case XO_AXIS_SELF:
@@ -8210,14 +8336,17 @@ xo_eval_reach_path (xo_eval_reach_state_t *xrsp, xo_xparse_node_id_t id,
 		break;
 	    }
 
-	    if (level < 0)
+	    if (level < 0) {
+		xo_eval_reach_misc_far(xrsp, first, single, value);
 		return reach | xo_eval_reach_other(xrsp, id, absolute
 					    ? "an absolute path"
 					    : "a step down from an ancestor");
+	    }
 
 	    if (axis == XO_AXIS_CHILD && (ntest == XO_NTEST_TEXT
-					  || ntest == XO_NTEST_COMMENT)) {
-		/* Text and comments are kept with their element */
+					  || ntest == XO_NTEST_COMMENT
+					  || ntest == XO_NTEST_PI)) {
+		/* Text and misc are kept with their element */
 		on_attr = TRUE;
 		level += 1;
 		break;
@@ -8250,16 +8379,20 @@ xo_eval_reach_path (xo_eval_reach_state_t *xrsp, xo_xparse_node_id_t id,
 		level -= 1;
 	    if (known > level)
 		known = (level >= 0) ? level : 0;
+	    if (level < 0)
+		var = NULL;	/* Above the variable's nodes */
 	    on_attr = FALSE;
 	    break;
 
 	case XO_AXIS_FOLLOWING_SIBLING:
 	case XO_AXIS_PRECEDING_SIBLING:
+	    xo_eval_reach_misc_far(xrsp, first, single, value);
 	    return reach | xo_eval_reach_other(xrsp, id,
 					xo_eval_reach_axis_why(xrsp, xnp));
 
 	default:
 	    level = XO_REACH_LEVEL_SPINE;
+	    var = NULL;
 	    on_attr = FALSE;
 	    break;
 	}
@@ -8270,15 +8403,31 @@ xo_eval_reach_path (xo_eval_reach_state_t *xrsp, xo_xparse_node_id_t id,
 	for ( ; pred && xo_xparse_node_type(xdp, pred) == C_PREDICATE;
 	      pred = xo_xparse_node(xdp, pred)->xn_next)
 	    reach |= xo_eval_reach_pred(xrsp, pred, level, names, known,
-					lost);
+					lost, var);
     }
+
+    /* Misc is read only by the last step; a comment has no children */
+    if (misc && misc_other)
+	xo_eval_reach_misc(xrsp, NULL, -1, FALSE, -1, TRUE, NULL);
+    else if (misc)
+	xo_eval_reach_misc(xrsp, names, misc_known, misc_lost, misc_level,
+			   misc_axis != XO_AXIS_CHILD, var);
 
     /* A node's string value is the text of its whole subtree */
     if (value && !on_attr) {
 	if (level >= 0) {
 	    reach |= XO_REACH_SUBTREE;
 	    xo_eval_reach_report(xrsp, names, known, lost, level, TRUE);
+
+	    /* A copy has its subtree's misc too */
+	    if (value == XO_REACH_VALUE_COPY && misc_other)
+		xo_eval_reach_misc(xrsp, NULL, -1, FALSE, -1, TRUE, NULL);
+	    else if (value == XO_REACH_VALUE_COPY)
+		xo_eval_reach_misc(xrsp, names, known, lost, level, TRUE, var);
+
 	} else {
+	    if (value == XO_REACH_VALUE_COPY)
+		xo_eval_reach_misc(xrsp, NULL, -1, FALSE, -1, TRUE, NULL);
 	    reach |= xo_eval_reach_other(xrsp, last, absolute
 					 ? "the string value of a node"
 					 " above the context, from the root"
@@ -8287,6 +8436,7 @@ xo_eval_reach_path (xo_eval_reach_state_t *xrsp, xo_xparse_node_id_t id,
     }
 
     xrsp->xrs_level = level;
+    xrsp->xrs_last_var = var;
 
     /* After a lost depth, even a level that's named isn't known */
     if (lost && known >= level)
@@ -8351,6 +8501,11 @@ xo_eval_reach_body (xo_eval_reach_state_t *xrsp, xo_xparse_node_id_t id,
 			     xrsp->xrs_lost, xrsp->xrs_depth, TRUE);
     }
 
+    /* MISC is reported, not returned, so the caller's mask is unchanged */
+    if (body & XO_REACH_MISC)
+	xo_eval_reach_misc(xrsp, xrsp->xrs_names, xrsp->xrs_known,
+			   xrsp->xrs_lost, xrsp->xrs_depth, TRUE, xrsp->xrs_var);
+
     return reach;
 }
 
@@ -8396,28 +8551,47 @@ xo_eval_reach_node (xo_eval_reach_state_t *xrsp, xo_xparse_node_id_t id,
 	return xo_eval_reach_chain(xrsp, xnp->xn_contents, FALSE);
 
     case K_KEY:
+	xo_eval_reach_misc_far(xrsp, id, TRUE, value);
 	return xo_eval_reach_other(xrsp, id, "key()");
 
     case K_ID:
+	xo_eval_reach_misc_far(xrsp, id, TRUE, value);
 	return xo_eval_reach_other(xrsp, id, "id()");
 
     case T_FUNCTION_NAME:;
 	const char *name = xo_xparse_str(xdp, xnp->xn_str);
 	if (name != NULL) {
-	    if (xo_streq(name, "key"))
-		return xo_eval_reach_other(xrsp, id, "key()");
-	    if (xo_streq(name, "id"))
-		return xo_eval_reach_other(xrsp, id, "id()");
+	    if (xo_streq(name, "key") || xo_streq(name, "id")) {
+		xo_eval_reach_misc_far(xrsp, id, TRUE, value);
+		return xo_eval_reach_other(xrsp, id, xo_streq(name, "key")
+					   ? "key()" : "id()");
+	    }
+
 	    /* The arguments are URIs; the result is another tree */
 	    if (xo_streq(name, "document"))
 		return xo_eval_reach_chain(xrsp, xnp->xn_contents, TRUE);
 	}
 
+	/*
+	 * A copy of a function's result may copy its arguments' nodes,
+	 * as exsl:node-set() does.
+	 */
+	int avalue = (name && xo_eval_reach_fn_is_nodal(name)) ? FALSE
+	    : (value == XO_REACH_VALUE_COPY) ? XO_REACH_VALUE_COPY : TRUE;
 	xo_eval_reach_t args = xo_eval_reach_chain(xrsp, xnp->xn_contents,
-		   name == NULL || !xo_eval_reach_fn_is_nodal(name));
+						   avalue);
 	return args | xo_eval_reach_body(xrsp, id, name);
 
     case T_VAR:
+	/* A copy of a variable's nodes reads their misc */
+	if (value == XO_REACH_VALUE_COPY) {
+	    const char *vname = xo_xparse_str(xdp, xnp->xn_str);
+	    if (vname && vname[0] == '$')
+		vname += 1;
+	    xo_eval_reach_misc(xrsp, NULL, -1, FALSE, 0, TRUE, vname);
+	}
+	return XO_REACH_SELF;
+
     case T_NUMBER:
     case T_QUOTED:
     case C_INDEX:
@@ -8430,6 +8604,31 @@ xo_eval_reach_node (xo_eval_reach_state_t *xrsp, xo_xparse_node_id_t id,
 	/* Operators: comparisons and arithmetic read string values */
 	return xo_eval_reach_chain(xrsp, xnp->xn_contents, TRUE);
     }
+}
+
+/*
+ * The variable 'id' names, seen through parentheses, or NULL if it
+ * isn't a bare variable.
+ */
+static const char *
+xo_eval_walk_var (xo_xparse_data_t *xdp, xo_xparse_node_id_t id)
+{
+    xo_xparse_node_t *xnp = xo_xparse_node(xdp, id);
+
+    while (xnp->xn_type == C_EXPR && xnp->xn_contents) {
+	xnp = xo_xparse_node(xdp, xnp->xn_contents);
+	if (xnp->xn_next)
+	    return NULL;
+    }
+
+    if (xnp->xn_type != T_VAR)
+	return NULL;
+
+    const char *name = xo_xparse_str(xdp, xnp->xn_str);
+    if (name && name[0] == '$')
+	name += 1;
+
+    return name;
 }
 
 xo_eval_reach_t
@@ -8461,6 +8660,7 @@ xo_eval_reach_depth (xo_xparse_data_t *xdp, xo_xparse_node_id_t root,
 	.xrs_top_known = known,
 	.xrs_top_depth = depth,
 	.xrs_last_known = -1,
+	.xrs_var = (xrnp && known < 0) ? xrnp->xrn_var : NULL,
     };
     xo_eval_reach_t reach = xo_eval_reach_node(&xrs, root, value);
 
@@ -8476,6 +8676,8 @@ xo_eval_reach_depth (xo_xparse_data_t *xdp, xo_xparse_node_id_t root,
 	if (xrnp->xrn_known > 0)
 	    memcpy(xrnp->xrn_names, xrs.xrs_last_names,
 		   xrnp->xrn_known * sizeof(xrs.xrs_last_names[0]));
+	xrnp->xrn_var = is_path ? xrs.xrs_last_var
+	    : xo_eval_walk_var(xdp, root);
     }
     if (whyp)
 	*whyp = xrs.xrs_why;
@@ -8485,31 +8687,6 @@ xo_eval_reach_depth (xo_xparse_data_t *xdp, xo_xparse_node_id_t root,
 	*colp = xrs.xrs_col;
 
     return reach;
-}
-
-/*
- * The variable 'id' names, seen through parentheses, or NULL if it
- * isn't a bare variable.
- */
-static const char *
-xo_eval_walk_var (xo_xparse_data_t *xdp, xo_xparse_node_id_t id)
-{
-    xo_xparse_node_t *xnp = xo_xparse_node(xdp, id);
-
-    while (xnp->xn_type == C_EXPR && xnp->xn_contents) {
-	xnp = xo_xparse_node(xdp, xnp->xn_contents);
-	if (xnp->xn_next)
-	    return NULL;
-    }
-
-    if (xnp->xn_type != T_VAR)
-	return NULL;
-
-    const char *name = xo_xparse_str(xdp, xnp->xn_str);
-    if (name && name[0] == '$')
-	name += 1;
-
-    return name;
 }
 
 /*
@@ -8865,29 +9042,11 @@ xo_eval_step_describe (xo_xparse_data_t *xdp, xo_xparse_node_id_t id,
 
     xesp->xes_node = id;
 
-    if (xnp->xn_type == K_PROCESSING_INSTRUCTION) {
-	/* The evaluator refuses it, so it isn't in xo_eval_step_info */
-	xesp->xes_axis = XO_AXIS_CHILD;
-	xesp->xes_ntest = XO_NTEST_PI;
-
-	pred = xnp->xn_contents;
-	if (xo_xparse_node_type(xdp, pred) == T_AXIS_NAME) {
-	    xo_xparse_str_id_t sid = xo_xparse_node_str(xdp, pred);
-
-	    xesp->xes_axis = xo_eval_axis_lookup(xo_xparse_str(xdp, sid));
-	    if (xesp->xes_axis == 0)
-		return -1;
-	    pred = xo_xparse_node(xdp, pred)->xn_next;
-	}
-
-	if (xo_xparse_node_type(xdp, pred) == T_QUOTED)
-	    pred = xo_xparse_node(xdp, pred)->xn_next;
-
-    } else if (xo_eval_step_info(xdp, xnp, &xesp->xes_axis,
-				 &xesp->xes_ntest, &name, &pred) < 0)
+    if (xo_eval_step_info(xdp, xnp, &xesp->xes_axis,
+			  &xesp->xes_ntest, &name, &pred) < 0)
 	return -1;
 
-    if (name) {
+    if (name && xesp->xes_ntest != XO_NTEST_PI) {
 	const char *cp = strchr(name, ':');
 	if (cp) {
 	    xesp->xes_prefix = name;
