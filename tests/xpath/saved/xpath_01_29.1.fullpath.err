@@ -287,7 +287,7 @@ view: 'processing-instruction('pi')'
   alts: 1
     alt 0: node 6
     steps: 1
-      0: node 1, child::pi
+      0: node 1, child::pi name 'pi'
 main: status: zero
 main: input 'v child::a/ancestor::b'
 view: 'child::a/ancestor::b'
