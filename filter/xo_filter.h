@@ -781,6 +781,10 @@ xo_eval_reach_set_hook (struct xo_xparse_data_s *xdp,
  *   entry, xrn_var names the variable the context's nodes come from,
  *   when xrn_known is -1; on return, the variable the result comes
  *   from.  Either may be NULL.
+ *
+ *   If xrn_star is set, a "*" step on the child axis is named "*",
+ *   as if it were a name, instead of reading its parent's subtree;
+ *   the caller takes "*" to match any element.
  */
 typedef void (*xo_eval_reach_fn_t)(void *opaque, const char **names,
 				   int count, int all);
@@ -797,6 +801,7 @@ typedef struct xo_eval_reach_names_s {
     int xrn_known;		/* Names known in xrn_names, or -1 for none */
     xo_eval_reach_misc_func_t xrn_misc_fn; /* Called for each misc read */
     const char *xrn_var;	/* Variable the nodes come from, or NULL */
+    int xrn_star;		/* Name a "*" child step "*" */
 } xo_eval_reach_names_t;
 
 xo_eval_reach_t
@@ -883,6 +888,7 @@ xo_eval_set_func_name (struct xo_xparse_data_s *xdp, ssize_t id,
  *   Fill in *xexp with the kind of the expression at 'root', seen
  *   through parentheses.  xex_node is the node the kind was taken
  *   from.  For a literal, xex_name is its value (no quotes); for a
+ *   number, its text; for a
  *   variable, its name (no "$"); for a call, the function's name, as
  *   written, with its argument count in xex_argc.  A path is a
  *   location path, a lone step ("@x", "."), or a path or filter
@@ -893,6 +899,18 @@ xo_eval_set_func_name (struct xo_xparse_data_s *xdp, ssize_t id,
  *   Store up to 'max' alternatives of the union at 'root' in 'ids' and
  *   return the number there are, which may be more than 'max'.  An
  *   expression that isn't a union is its own single alternative.
+ *
+ * xo_eval_call_args:
+ *   Store up to 'max' argument expressions of the function call at
+ *   'call' in 'ids', first one first, and return the number there
+ *   are, or -1 if 'call' isn't a call.
+ *
+ * xo_eval_filter_parts:
+ *   For a filter expression, a primary base with only predicates
+ *   after it ("(a/b)[1]", "$v[2]"), store the base in *basep and up
+ *   to 'max' predicate expressions in 'ids', and return the number of
+ *   predicates.  Returns -1 for anything else, such as a location
+ *   path or a base with steps after it.
  *
  * xo_eval_step_preds:
  *   Store up to 'max' predicate expressions of the step 'xesp' (from
@@ -949,6 +967,14 @@ xo_eval_expr_info (struct xo_xparse_data_s *xdp, ssize_t root,
 ssize_t
 xo_eval_union_alts (struct xo_xparse_data_s *xdp, ssize_t root,
 		    ssize_t *ids, ssize_t max);
+
+ssize_t
+xo_eval_call_args (struct xo_xparse_data_s *xdp, ssize_t call,
+		   ssize_t *ids, ssize_t max);
+
+ssize_t
+xo_eval_filter_parts (struct xo_xparse_data_s *xdp, ssize_t root,
+		      ssize_t *basep, ssize_t *ids, ssize_t max);
 
 ssize_t
 xo_eval_path_steps (struct xo_xparse_data_s *xdp, ssize_t path,

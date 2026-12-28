@@ -8266,6 +8266,18 @@ xo_eval_reach_path (xo_eval_reach_state_t *xrsp, xo_xparse_node_id_t id,
 	    lost = FALSE;
 	    if (known > 0)
 		memcpy(names, xrsp->xrs_top_names, known * sizeof(names[0]));
+	} else if (type == C_EXPR && xrsp->xrs_last_var == NULL
+		   && xrsp->xrs_last_known >= 0 && xrsp->xrs_level >= 0
+		   && xo_xparse_node_type(xdp, xo_eval_unparen(xdp, id))
+		   == C_PATH) {
+	    /* "(a/b)[1]": the nodes are the path's, with its names */
+	    level = xrsp->xrs_level;
+	    known = xrsp->xrs_last_known;
+	    if (known > level)
+		known = level;
+	    lost = (known < level);
+	    if (known > 0)
+		memcpy(names, xrsp->xrs_last_names, known * sizeof(names[0]));
 	} else {
 	    known = 0;
 	    lost = TRUE;
@@ -8350,6 +8362,14 @@ xo_eval_reach_path (xo_eval_reach_state_t *xrsp, xo_xparse_node_id_t id,
 		on_attr = TRUE;
 		level += 1;
 		break;
+	    }
+
+	    /* The caller may take a "*" as a name that matches any */
+	    if (axis == XO_AXIS_CHILD && ntest == XO_NTEST_STAR
+		    && name == NULL && xrsp->xrs_namesp
+		    && xrsp->xrs_namesp->xrn_star) {
+		ntest = XO_NTEST_NAME;
+		name = "*";
 	    }
 
 	    if (axis != XO_AXIS_CHILD || ntest != XO_NTEST_NAME
@@ -8970,6 +8990,7 @@ xo_eval_expr_info (xo_xparse_data_t *xdp, xo_xparse_node_id_t root,
     case T_NUMBER:
     case C_INDEX:		/* A number as a whole predicate */
 	xexp->xex_kind = XO_EKIND_NUMBER;
+	xexp->xex_name = xo_xparse_str(xdp, xnp->xn_str);
 	break;
 
     case T_VAR:
@@ -9024,6 +9045,64 @@ xo_eval_union_alts (xo_xparse_data_t *xdp, xo_xparse_node_id_t root,
 	    ids[count] = id;
 	count += 1;
     }
+
+    return count;
+}
+
+ssize_t
+xo_eval_call_args (xo_xparse_data_t *xdp, xo_xparse_node_id_t call,
+		   xo_xparse_node_id_t *ids, ssize_t max)
+{
+    if (call <= 0 || call > xdp->xd_last_node)
+	return -1;
+
+    xo_xparse_node_id_t id = xo_eval_unparen(xdp, call);
+    if (xo_xparse_node_type(xdp, id) != T_FUNCTION_NAME)
+	return -1;
+
+    ssize_t count = 0;
+
+    for (id = xo_xparse_node_contents(xdp, id); id;
+	    id = xo_xparse_node(xdp, id)->xn_next) {
+	if (count < max)
+	    ids[count] = id;
+	count += 1;
+    }
+
+    return count;
+}
+
+ssize_t
+xo_eval_filter_parts (xo_xparse_data_t *xdp, xo_xparse_node_id_t root,
+		      xo_xparse_node_id_t *basep, xo_xparse_node_id_t *ids,
+		      ssize_t max)
+{
+    if (root <= 0 || root > xdp->xd_last_node)
+	return -1;
+
+    xo_xparse_node_id_t id = xo_eval_unparen(xdp, root);
+    if (xo_xparse_node_type(xdp, id) != C_PATH)
+	return -1;
+
+    id = xo_xparse_node_contents(xdp, id);
+    xo_xparse_token_t type = xo_xparse_node_type(xdp, id);
+    if (id == 0 || xo_eval_is_step_type(type) || type == C_ABSOLUTE
+	    || type == C_DESCENDANT || type == K_PROCESSING_INSTRUCTION)
+	return -1;		/* A location path */
+
+    ssize_t count = 0;
+
+    for (xo_xparse_node_id_t pred = xo_xparse_node(xdp, id)->xn_next;
+	    pred; pred = xo_xparse_node(xdp, pred)->xn_next) {
+	if (xo_xparse_node_type(xdp, pred) != C_PREDICATE)
+	    return -1;		/* Steps follow the base */
+	if (count < max)
+	    ids[count] = xo_xparse_node_contents(xdp, pred);
+	count += 1;
+    }
+
+    if (basep)
+	*basep = id;
 
     return count;
 }
