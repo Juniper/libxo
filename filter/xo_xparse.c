@@ -420,6 +420,13 @@ void
 xo_xparse_warn (xo_xparse_data_t *xdp, const char *fmt, ...)
 {
     xo_xpath_warn_func_t func = xdp->xd_warn_func ?: xo_xparse_warn_default;
+
+    /* Remember where the first problem was: the token being read */
+    if (!xdp->xd_err_set) {
+	xdp->xd_err_set = 1;
+	xdp->xd_err_off = (xdp->xd_last < 0 || xdp->xd_start > xdp->xd_len)
+	    ? xdp->xd_len : xdp->xd_start;
+    }
     void *data = xdp->xd_warn_func ? xdp->xd_warn_data : xdp->xd_xop;
     va_list vap;
 
@@ -546,6 +553,8 @@ xo_xparse_set_input (xo_xparse_data_t *xdp, const char *buf, xo_ssize_t len)
     xdp->xd_start = 0;
 
     xdp->xd_errors = 0;
+    xdp->xd_err_set = 0;
+    xdp->xd_err_off = 0;
     xdp->xd_flags &= ~XDF_LEX_ERROR;
     xdp->xd_col = 0;
     xdp->xd_col_start = 0;

@@ -1153,6 +1153,14 @@ xo_filter_parse_expr (xo_handle_t *xop, xo_filter_t *xfp, const char *expr)
     return (ssize_t) xdp->xd_paths[start];
 }
 
+ssize_t
+xo_filter_parse_error_offset (xo_filter_t *xfp)
+{
+    xo_xparse_data_t *xdp = &xfp->xf_xd;
+
+    return xdp->xd_err_set ? (ssize_t) xdp->xd_err_off : -1;
+}
+
 /*
  * Completely destroy and release a filter
  */
@@ -5630,6 +5638,89 @@ xo_eval_func_generate_id (XO_EVAL_ARGS)
 }
 
 /*
+ * id(object): XPath's ID lookup.  Nothing here has an ID-typed
+ * attribute (there is no DTD), so no node ever matches: the result is
+ * always the empty node-set, as XPath 1.0 gives for a document
+ * without IDs.  The argument is still evaluated.
+ */
+static xo_eval_value_t
+xo_eval_ns_empty (xo_filter_t *xfp);
+
+static xo_eval_value_t
+xo_eval_func_id (XO_EVAL_ARGS)
+{
+    return xo_eval_ns_empty(xfp);
+}
+
+/*
+ * lang(string): true if the context node's language (the xml:lang
+ * of the nearest ancestor-or-self that has one) is the string or a
+ * sub-language of it ("en-US" matches "en"), ignoring case.
+ */
+static xo_eval_value_t
+xo_eval_func_lang (XO_EVAL_ARGS)
+{
+    xo_filter_data_ops_t *ops = xfp->xf_ops;
+    xo_eval_node_t node = xfp->xf_ctx.xec_node;
+    xo_eval_value_t rv = xo_eval_value_boolean_false();
+
+    if (node == 0 || ops->xfdo_step == NULL || ops->xfdo_node_name == NULL)
+	return rv;
+
+    char *want = xo_eval_cast_string(xop, xfp, argv[0]);
+    if (want == NULL)
+	return rv;
+
+    xo_eval_ns_t anc = ops->xfdo_ns_alloc(xfp->xf_data);
+    if (anc == 0) {
+	xo_free(want);
+	return rv;
+    }
+
+    if (ops->xfdo_step(xfp->xf_data, node, XO_AXIS_ANCESTOR_OR_SELF,
+		       XO_NTEST_NODE, NULL, 0, anc) == 0) {
+	uint32_t count = ops->xfdo_ns_count(xfp->xf_data, anc);
+	int found = 0;
+
+	/* The set is in document order; the nearest ancestor is last */
+	for (uint32_t i = count; i > 0 && !found; i--) {
+	    xo_eval_node_t n = ops->xfdo_ns_get(xfp->xf_data, anc, i - 1);
+	    xo_eval_ns_t attrs = ops->xfdo_ns_alloc(xfp->xf_data);
+	    if (n == 0 || attrs == 0)
+		continue;
+
+	    if (ops->xfdo_step(xfp->xf_data, n, XO_AXIS_ATTRIBUTE,
+			       XO_NTEST_NODE, NULL, 0, attrs) == 0) {
+		uint32_t ac = ops->xfdo_ns_count(xfp->xf_data, attrs);
+
+		for (uint32_t j = 0; j < ac; j++) {
+		    xo_eval_node_t a = ops->xfdo_ns_get(xfp->xf_data, attrs, j);
+		    const char *nm = a ? ops->xfdo_node_name(xfp->xf_data, a)
+			: NULL;
+		    if (nm == NULL || strcmp(nm, "xml:lang") != 0)
+			continue;
+
+		    const char *val = ops->xfdo_string_value(xfp->xf_data, a);
+		    size_t wlen = strlen(want);
+
+		    found = 1;
+		    if (val && strncasecmp(val, want, wlen) == 0
+			    && (val[wlen] == '\0' || val[wlen] == '-'))
+			rv = xo_eval_value_boolean_true();
+		    break;
+		}
+	    }
+
+	    ops->xfdo_ns_free(xfp->xf_data, attrs);
+	}
+    }
+
+    ops->xfdo_ns_free(xfp->xf_data, anc);
+    xo_free(want);
+    return rv;
+}
+
+/*
  * Map between names and numbers and functions, searchable by string
  * name.
  */
@@ -5693,7 +5784,9 @@ xo_eval_func_map_t xo_eval_functions[] = {
     { xo_eval_func_floor, "floor", 0, 1, 0 },
     { xo_eval_func_format_number, "format-number", 0, -1, 2 },
     { xo_eval_func_generate_id, "generate-id", XEFF_NODESET, -1, 0 },
+    { xo_eval_func_id, "id", XEFF_NODESET, 1, 0 },
     { xo_eval_func_isempty, "isempty", 0, 1, 0 },
+    { xo_eval_func_lang, "lang", XEFF_NODESET, 1, 0 },
     { xo_eval_func_last, "last", XEFF_NODESET, 0, 0 },
     { xo_eval_func_local_name, "local-name", XEFF_NODESET, -1, 0 },
     { xo_eval_func_name, "name", XEFF_NODESET, -1, 0 },

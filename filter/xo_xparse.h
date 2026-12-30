@@ -45,6 +45,8 @@ typedef struct xo_xparse_data_s {
     xo_handle_t *xd_xop;	/* libxo handle */
 
     int xd_errors;              /* Number of errors seen */
+    int xd_err_set;             /* xd_err_off is valid */
+    xo_off_t xd_err_off;        /* Byte offset of the first error */
     char xd_filename[MAXPATHLEN]; /* Path of current file */
     char *xd_buf;		/* XPath contents */
     unsigned xd_line;           /* Line number */

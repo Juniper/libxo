@@ -416,6 +416,15 @@ xo_filter_set_warn_func (xo_filter_t *xfp, xo_filter_warn_func_t func,
 ssize_t
 xo_filter_parse_expr (xo_handle_t *xop, xo_filter_t *xfp, const char *expr);
 
+/*
+ * After a failed xo_filter_parse_expr, the byte offset in the
+ * expression of the token where the first error was found (the
+ * expression's length for an unexpected end).  Returns -1 if no
+ * error was recorded.
+ */
+ssize_t
+xo_filter_parse_error_offset (xo_filter_t *xfp);
+
 /* Return the opaque data pointer set by xo_filter_create_with_data. */
 xo_filter_data_t *
 xo_filter_get_data_ptr (xo_filter_t *xfp);
