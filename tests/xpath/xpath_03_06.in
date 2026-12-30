@@ -1,0 +1,32 @@
+<top>
+<doc xml:lang="en-US">
+<p id="a">one</p>
+<p xml:lang="fr">deux</p>
+<sec xml:lang="DE"><p id="c">drei</p><p xml:lang="">vier</p></sec>
+<q><p>five</p></q>
+</doc>
+<other><p>six</p></other>
+</top>
+%%
+# lang(): nearest xml:lang, case-insensitive, sub-language match
+//p[lang('en')]
+//p[lang('en-US')]
+//p[lang('EN-us')]
+//p[lang('en-')]
+//p[lang('e')]
+//p[lang('fr')]
+//p[lang('de')]
+//p[lang('')]
+//p[not(lang('en'))]
+//sec[lang('de')]
+//doc[lang('en')]/@xml:lang
+//p[lang(concat('d', 'e'))]
+count(//p[lang('en')])
+lang('en')
+# id(): no ID-typed attributes, so always empty
+id('a')
+id('a c')
+id(//p/@id)
+count(id('a'))
+//p[id('a')]
+count(id(''))
