@@ -5682,9 +5682,9 @@ xo_eval_func_lang (XO_EVAL_ARGS)
 	uint32_t count = ops->xfdo_ns_count(xfp->xf_data, anc);
 	int found = 0;
 
-	/* The set is in document order; the nearest ancestor is last */
-	for (uint32_t i = count; i > 0 && !found; i--) {
-	    xo_eval_node_t n = ops->xfdo_ns_get(xfp->xf_data, anc, i - 1);
+	/* The set is in axis order: the node itself, then its ancestors */
+	for (uint32_t i = 0; i < count && !found; i++) {
+	    xo_eval_node_t n = ops->xfdo_ns_get(xfp->xf_data, anc, i);
 	    xo_eval_ns_t attrs = ops->xfdo_ns_alloc(xfp->xf_data);
 	    if (n == 0 || attrs == 0)
 		continue;
