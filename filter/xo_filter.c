@@ -331,15 +331,13 @@ xo_trie_alloc_node (xo_trie_t *xtp)
  * relative.  A relative "one" must not land on an absolute "/one",
  * or it inherits the anchor (and "a/one" stops matching).
  *
- * Predicates: two different predicates never share a node, since a
- * node holds only one; sharing would silently drop the earlier one.
- * A plain step and a predicated step of the same name do share, with
- * the node keeping the predicate.  libpin relies on this: it waits
- * for the predicate before dispatching, and its Patricia fallback
- * handles the plain pattern when the predicate fails (see the
- * terminal-conflict comment in xo_trie_insert).  libxo's default
- * backend names nodes by string-table offset, which is never shared,
- * so none of this merging happens there.
+ * Predicates: steps share a node only when their predicates are the
+ * same (or both absent), since a node holds only one.  A plain step
+ * kept apart from a predicated one stays live when the predicate is
+ * false: "*" still matches when "*[P]" fails, and "a/c" doesn't
+ * inherit "a[x]/c"'s predicate.  When both match, xo_tmatch_record_live
+ * picks the winner, and a pending predicate that would win holds the
+ * status at PRED (xo_filter_change_status).
  *
  * 'action' is the inserting pattern's; the node keeps it with the
  * predicate, so an error raised by the predicate can be laid at that
@@ -365,14 +363,9 @@ xo_trie_get_child (xo_trie_t *xtp, xo_trie_id_t parent, xo_name_id_t name_id,
 	    continue;
 	if (!(flags & XTNF_WILDCARD) && tn->xtn_name.ni_id != name_id.ni_id)
 	    continue;
-	if (pred && tn->xtn_pred && pred != tn->xtn_pred)
+	if (pred != tn->xtn_pred)
 	    continue;
 
-	/* Only ever SET xtn_pred, never clear it (see above) */
-	if (pred) {
-	    tn->xtn_pred = pred;
-	    tn->xtn_pred_action = action;
-	}
 	return sid;
     }
 
@@ -468,22 +461,14 @@ xo_trie_insert (xo_trie_t *xtp, xo_xparse_data_t *xdp,
 
     if (parent) {
 	/*
-	 * Two match patterns can legitimately terminate on the very same
-	 * trie node (same tag name, same position) when pin_compile.c
-	 * registers both a bare name and a predicate-qualified pattern for
-	 * it (e.g. "author" and "author[life-span/born]"), or when an
-	 * importing stylesheet overrides a same-named pattern from an
-	 * xsl:import'd one -- the shared filter holds every match pattern,
-	 * not just the "hard" ones.  A node has room for only one
-	 * (predicate, action) pair, so when two patterns collide here,
-	 * XSLT's own conflict-resolution rule (XSLT 1.0 SS5.5) decides which
-	 * one the node keeps, in the same order pin_rulebook_apply_add uses
-	 * for its Patricia-tree entries: higher import precedence wins
-	 * outright; only when import precedence ties does priority decide;
-	 * a full tie keeps whichever was inserted last.  The losing pattern
-	 * still matches structurally, so libpin's Patricia fallback path is
-	 * what ends up dispatching it when this node's winning predicate
-	 * resolves false.
+	 * Two match patterns terminate on the same trie node when they
+	 * have the same steps and predicates, as when an importing
+	 * stylesheet overrides a pattern from an xsl:import'd one.  A
+	 * node has room for one action, so XSLT's conflict rule (XSLT
+	 * 1.0 SS5.5) decides which it keeps, in the order
+	 * pin_rulebook_apply_add uses: higher import precedence wins
+	 * outright, then higher priority; a full tie keeps whichever
+	 * was inserted last.
 	 */
 	int new_wins;
 	if (!(xtp->xt_nodes[parent].xtn_flags & XTNF_TERMINAL))
@@ -2015,6 +2000,39 @@ xo_filter_op_get_status (xo_handle_t *xop UNUSED, xo_filter_t *xfp)
  * This isn't a cheap activity, so calls should be limited to avoid
  * performance issues (one reason why we cache the status).
  */
+/*
+ * Does a pending predicate in the current frame belong to a pattern
+ * that would beat the live match recorded for this element?  If so,
+ * the element can't be dispatched until the predicate resolves.  A
+ * live match from an earlier event (an ancestor) doesn't count.
+ */
+static int
+xo_tmatch_pending_wins (xo_trie_t *xtp, xo_tmatch_t *xtmp)
+{
+    if (xtp == NULL || !xo_tmatch_has_frame(xtmp)
+	    || xtmp->xtm_cur_event != xtmp->xtm_event)
+	return FALSE;
+
+    xo_tframe_t *frame = &xtmp->xtm_stack[xtmp->xtm_depth];
+    for (uint32_t i = 0; i < frame->xtf_slots_count; i++) {
+	xo_tslot_t *slotp = &frame->xtf_slots[i];
+	if (!xo_tslot_is_pending(slotp))
+	    continue;
+
+	xo_tnode_t *tn = &xtp->xt_nodes[slotp->xts_node];
+	if (!(tn->xtn_flags & XTNF_TERMINAL) || (tn->xtn_flags & XTNF_NOT))
+	    continue;
+
+	if (tn->xtn_import_prec != xtmp->xtm_cur_import_prec) {
+	    if (tn->xtn_import_prec > xtmp->xtm_cur_import_prec)
+		return TRUE;
+	} else if (tn->xtn_priority > xtmp->xtm_cur_priority)
+	    return TRUE;
+    }
+
+    return FALSE;
+}
+
 static xo_filter_status_t
 xo_filter_change_status (xo_handle_t *xop UNUSED, xo_filter_t *xfp,
 			 const char *op UNUSED,
@@ -2031,6 +2049,11 @@ xo_filter_change_status (xo_handle_t *xop UNUSED, xo_filter_t *xfp,
     } else if (xfp->xf_tmatch.xtm_deny) {
 	why = "deny-is-set";
 	rc = XO_STATUS_TRACK;		/* No means no */
+
+    } else if (xfp->xf_tmatch.xtm_allow
+	       && xo_tmatch_pending_wins(xfp->xf_trie, &xfp->xf_tmatch)) {
+	why = "pred-would-win";
+	rc = XO_STATUS_PRED;
 
     } else if (xfp->xf_tmatch.xtm_allow) {
 	why = "allow-is-set";
@@ -7190,11 +7213,11 @@ xo_eval_compile_step (xo_eval_prog_t *prog, xo_xparse_data_t *xdp,
 static inline int
 xo_eval_is_step_type (xo_xparse_token_t type)
 {
+    /* A "*" step is L_ASTERISK; L_STAR is only multiplication */
     switch (type) {
     case C_ELEMENT:
     case C_ATTRIBUTE:
     case L_ASTERISK:
-    case L_STAR:
     case K_TEXT:
     case K_NODE:
     case K_COMMENT:
