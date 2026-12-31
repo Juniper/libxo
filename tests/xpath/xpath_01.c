@@ -378,7 +378,8 @@ do_view (xo_handle_t *xop, const char *expr)
 static int
 print_walk (void *opaque, const xo_eval_walk_t *xewp)
 {
-    static const char *kinds[] = { "?", "path", "call", "lpath", "var" };
+    static const char *kinds[] = { "?", "path", "call", "lpath", "var",
+				    "union" };
     xo_xparse_data_t *xdp = opaque;
 
     fprintf(stderr, "  %s: node %zd, %u:%u",

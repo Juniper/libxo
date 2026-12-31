@@ -1,0 +1,47 @@
+# choose() and choose2() compile to branches: only the arguments they
+# need are run.  Expected: nested choose keeps the item with val 3
+# ("mid"); choose2 in an "or" keeps lo0 (alt eth1) and lo1 (val 1);
+# choose() with two arguments fails to compile.
+r
+?item[choose(val > 2, choose(val > 4, 'big', 'mid'), 'low') = 'mid']
+{item
+<item
+$ name eth0
+= val 1
+>item
+<item
+$ name eth1
+= val 3
+>item
+<item
+$ name lo0
+= val 5
+>item
+}item
+
+r
+?item[choose2(alt, name) = 'eth1' or val = 1]
+{item
+<item
+$ name eth0
+= val 2
+>item
+<item
+$ name lo0
+= alt eth1
+= val 3
+>item
+<item
+$ name lo1
+= val 1
+>item
+}item
+
+r
+?item[choose(val, 'a')]
+{item
+<item
+$ name eth0
+= val 1
+>item
+}item

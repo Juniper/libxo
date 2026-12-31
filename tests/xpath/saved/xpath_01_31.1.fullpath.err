@@ -146,3 +146,39 @@ walk: '@x[. = $p:y]'
       0: node 4, self::node
   var: node 6, 1:8, var 'p:y'
 main: status: zero
+main: input ''
+main: input '# Test 5: variable operands of a union'
+main: input 'w $v | $w'
+walk: '$v | $w'
+  union: node 1, 1:1, var 'v'
+  union: node 3, 1:6, var 'w'
+  var: node 1, 1:1, var 'v'
+  var: node 3, 1:6, var 'w'
+main: status: zero
+main: input 'w ($v) | a | $p:x'
+walk: '($v) | a | $p:x'
+  union: node 1, 1:1, var 'v'
+  union: node 8, 1:12, var 'p:x'
+  var: node 2, 1:2, var 'v'
+  lpath: node 7, 1:8
+    steps: 1
+      0: node 5, child::name name 'a'
+  var: node 8, 1:12, var 'p:x'
+main: status: zero
+main: input 'w $v/a | $w[1]'
+walk: '$v/a | $w[1]'
+  path: node 1, 1:1, var 'v', steps
+  var: node 1, 1:1, var 'v'
+  path: node 6, 1:8, var 'w'
+  var: node 6, 1:8, var 'w'
+main: status: zero
+main: input 'w count(($v | $w) | $x)'
+walk: 'count(($v | $w) | $x)'
+  call: node 1, 1:1, func 'count', args 1
+  union: node 9, 1:19, var 'x'
+  union: node 4, 1:8, var 'v'
+  union: node 6, 1:13, var 'w'
+  var: node 4, 1:8, var 'v'
+  var: node 6, 1:13, var 'w'
+  var: node 9, 1:19, var 'x'
+main: status: zero

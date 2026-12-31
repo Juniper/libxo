@@ -31,3 +31,9 @@ w not(ns:f($v))
 # Test 4: variables
 w $a = $b
 w @x[. = $p:y]
+
+# Test 5: variable operands of a union
+w $v | $w
+w ($v) | a | $p:x
+w $v/a | $w[1]
+w count(($v | $w) | $x)

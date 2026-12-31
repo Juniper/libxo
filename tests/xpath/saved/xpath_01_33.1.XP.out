@@ -1,0 +1,13 @@
+<item>
+  <name>eth1</name>
+  <val>3</val>
+</item>
+<item>
+  <name>lo0</name>
+  <alt>eth1</alt>
+  <val>3</val>
+</item>
+<item>
+  <name>lo1</name>
+  <val>1</val>
+</item>

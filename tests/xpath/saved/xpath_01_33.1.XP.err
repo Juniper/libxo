@@ -1,0 +1,174 @@
+main: input '# choose() and choose2() compile to branches: only the arguments they'
+main: input '# need are run.  Expected: nested choose keeps the item with val 3'
+main: input '# ("mid"); choose2 in an "or" keeps lo0 (alt eth1) and lo1 (val 1);'
+main: input '# choose() with two arguments fails to compile.'
+main: input 'r'
+main: status: zero
+main: input '?item[choose(val > 2, choose(val > 4, 'big', 'mid'), 'low') = 'mid']'
+adding filter: 'item[choose(val > 2, choose(val > 4, 'big', 'mid'), 'low') = 'mid']'
+added filter: 0
+--- 0: 28
+    000028: type 74 (C_PATH), str 0 [], contents 1, next 0, prev 0
+        000001: type 70 (C_ELEMENT), str 1 [item], contents 2, next 0, prev 0
+            000002: type 75 (C_PREDICATE), str 0 [], contents 24, next 0, prev 0
+                000024: type 14 (L_EQUALS), str 66 [=], contents 3, next 0, prev 0
+                    000003: type 52 (T_FUNCTION_NAME), str 8 [choose], contents 6, next 25, prev 0
+                        000006: type 15 (L_GRTR), str 21 [>], contents 7, next 10, prev 0
+                            000007: type 74 (C_PATH), str 0 [], contents 5, next 8, prev 0
+                                000005: type 70 (C_ELEMENT), str 17 [val], contents 0, next 0, prev 0
+                            000008: type 53 (T_NUMBER), str 23 [2], contents 0, next 0, prev 7
+                        000010: type 52 (T_FUNCTION_NAME), str 27 [choose], contents 13, next 22, prev 6
+                            000013: type 15 (L_GRTR), str 40 [>], contents 14, next 17, prev 0
+                                000014: type 74 (C_PATH), str 0 [], contents 12, next 15, prev 0
+                                    000012: type 70 (C_ELEMENT), str 36 [val], contents 0, next 0, prev 0
+                                000015: type 53 (T_NUMBER), str 42 [4], contents 0, next 0, prev 14
+                            000017: type 54 (T_QUOTED), str 46 [big], contents 0, next 19, prev 13
+                            000019: type 54 (T_QUOTED), str 52 [mid], contents 0, next 0, prev 17
+                        000022: type 54 (T_QUOTED), str 60 [low], contents 0, next 0, prev 10
+                    000025: type 54 (T_QUOTED), str 68 [mid], contents 0, next 0, prev 3
+main: status: zero
+main: input '{item'
+main: status: zero
+main: input '<item'
+main: work: rc: 7
+main: status: predicate
+main: input '$ name eth0'
+main: key: 'name'='eth0'
+main: work: rc: 20
+main: status: predicate
+main: input '= val 1'
+main: field: 'val'='1'
+main: status: track
+main: input '>item'
+main: status: track
+main: input '<item'
+main: work: rc: 7
+main: status: predicate
+main: input '$ name eth1'
+main: key: 'name'='eth1'
+main: work: rc: 20
+main: status: predicate
+main: input '= val 3'
+main: field: 'val'='3'
+main: work: rc: 15
+main: status: full
+main: input '>item'
+main: work: rc: 8
+main: status: track
+main: input '<item'
+main: work: rc: 7
+main: status: predicate
+main: input '$ name lo0'
+main: key: 'name'='lo0'
+main: work: rc: 19
+main: status: predicate
+main: input '= val 5'
+main: field: 'val'='5'
+main: status: track
+main: input '>item'
+main: status: track
+main: input '}item'
+main: status: track
+main: input ''
+main: input 'r'
+main: status: zero
+main: input '?item[choose2(alt, name) = 'eth1' or val = 1]'
+adding filter: 'item[choose2(alt, name) = 'eth1' or val = 1]'
+added filter: 0
+--- 0: 20
+    000020: type 74 (C_PATH), str 0 [], contents 1, next 0, prev 0
+        000001: type 70 (C_ELEMENT), str 1 [item], contents 2, next 0, prev 0
+            000002: type 75 (C_PREDICATE), str 0 [], contents 13, next 0, prev 0
+                000013: type 43 (K_OR), str 38 [or], contents 11, next 0, prev 0
+                    000011: type 14 (L_EQUALS), str 31 [=], contents 3, next 15, prev 0
+                        000003: type 52 (T_FUNCTION_NAME), str 8 [choose2], contents 7, next 12, prev 0
+                            000007: type 74 (C_PATH), str 0 [], contents 5, next 10, prev 0
+                                000005: type 70 (C_ELEMENT), str 18 [alt], contents 0, next 0, prev 0
+                            000010: type 74 (C_PATH), str 0 [], contents 8, next 0, prev 7
+                                000008: type 70 (C_ELEMENT), str 24 [name], contents 0, next 0, prev 0
+                        000012: type 54 (T_QUOTED), str 33 [eth1], contents 0, next 0, prev 3
+                    000015: type 14 (L_EQUALS), str 45 [=], contents 16, next 0, prev 11
+                        000016: type 74 (C_PATH), str 0 [], contents 14, next 17, prev 0
+                            000014: type 70 (C_ELEMENT), str 41 [val], contents 0, next 0, prev 0
+                        000017: type 53 (T_NUMBER), str 47 [1], contents 0, next 0, prev 16
+main: status: zero
+main: input '{item'
+xpath_01: duplicate sibling name: 'item'
+main: status: zero
+main: input '<item'
+main: work: rc: 7
+main: status: predicate
+main: input '$ name eth0'
+main: key: 'name'='eth0'
+main: work: rc: 20
+main: status: predicate
+main: input '= val 2'
+main: field: 'val'='2'
+main: status: track
+main: input '>item'
+main: status: track
+main: input '<item'
+main: work: rc: 7
+main: status: predicate
+main: input '$ name lo0'
+main: key: 'name'='lo0'
+main: work: rc: 19
+main: status: predicate
+main: input '= alt eth1'
+main: field: 'alt'='eth1'
+main: status: predicate
+main: input '= val 3'
+main: field: 'val'='3'
+main: work: rc: 15
+main: status: full
+main: input '>item'
+main: work: rc: 8
+main: status: track
+main: input '<item'
+main: work: rc: 7
+main: status: predicate
+main: input '$ name lo1'
+main: key: 'name'='lo1'
+main: work: rc: 19
+main: status: predicate
+main: input '= val 1'
+main: field: 'val'='1'
+main: work: rc: 15
+main: status: full
+main: input '>item'
+main: work: rc: 8
+main: status: track
+main: input '}item'
+main: status: track
+main: input ''
+main: input 'r'
+main: status: zero
+main: input '?item[choose(val, 'a')]'
+adding filter: 'item[choose(val, 'a')]'
+added filter: 0
+--- 0: 12
+    000012: type 74 (C_PATH), str 0 [], contents 1, next 0, prev 0
+        000001: type 70 (C_ELEMENT), str 1 [item], contents 2, next 0, prev 0
+            000002: type 75 (C_PREDICATE), str 0 [], contents 3, next 0, prev 0
+                000003: type 52 (T_FUNCTION_NAME), str 8 [choose], contents 7, next 0, prev 0
+                    000007: type 74 (C_PATH), str 0 [], contents 5, next 8, prev 0
+                        000005: type 70 (C_ELEMENT), str 17 [val], contents 0, next 0, prev 0
+                    000008: type 54 (T_QUOTED), str 23 [a], contents 0, next 0, prev 7
+main: status: zero
+main: input '{item'
+main: status: zero
+main: input '<item'
+xpath_01: function 'choose' requires 3 argument(s), got 2
+main: work: rc: 7
+main: status: track
+main: input '$ name eth0'
+main: key: 'name'='eth0'
+main: work: rc: 20
+main: status: track
+main: input '= val 1'
+main: field: 'val'='1'
+main: status: track
+main: input '>item'
+main: status: track
+main: input '}item'
+main: status: track
