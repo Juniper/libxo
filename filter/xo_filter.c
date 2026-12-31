@@ -1980,6 +1980,21 @@ xo_filter_compile_xpath (xo_handle_t *xop, xo_filter_t *xfp, const char *input)
 }
 
 /*
+ * Is there nothing compiled to filter with?  Every path of every add
+ * may have been refused.  The handle's open, close, key and attribute
+ * ops then report XO_STATUS_FULL: as in xo_filter_change_status, no
+ * filters means always allow.  Returning XO_STATUS_ZERO from them
+ * would leave libxo keeping containers but dropping instances and
+ * leaves, while still closing them.  The status itself (get_status)
+ * stays XO_STATUS_ZERO, "not enabled".
+ */
+static inline int
+xo_filter_is_empty (xo_filter_t *xfp)
+{
+    return (xfp == NULL || xfp->xf_trie == NULL);
+}
+
+/*
  * Add a filter (xpath) to our filtering mechanism
  */
 static int
@@ -2151,18 +2166,27 @@ static int
 xo_filter_op_open_container (xo_handle_t *xop, xo_filter_t *xfp,
 			  const char *tag)
 {
+    if (xo_filter_is_empty(xfp))
+	return XO_STATUS_FULL;
+
     return xo_filter_open(xop, xfp, tag, strlen(tag), "container", NULL, 0);
 }
 
 static int
 xo_filter_op_open_instance (xo_handle_t *xop, xo_filter_t *xfp, const char *tag)
 {
+    if (xo_filter_is_empty(xfp))
+	return XO_STATUS_FULL;
+
     return xo_filter_open(xop, xfp, tag, strlen(tag), "list", NULL, 0);
 }
 
 static int
 xo_filter_op_open_field (XO_FILTER_OPEN_FIELD_SIGNATURE)
 {
+    if (xo_filter_is_empty(xfp))
+	return XO_STATUS_FULL;
+
     int rc = xo_filter_open(xop, xfp, tag, tlen, "field", value, vlen);
 
     /*
@@ -2203,6 +2227,9 @@ static int
 xo_filter_op_close_field (xo_handle_t *xop, xo_filter_t *xfp,
 		      const char *tag, ssize_t  tlen)
 {
+    if (xo_filter_is_empty(xfp))
+	return XO_STATUS_FULL;
+
     return xo_filter_close(xop, xfp, tag, tlen, "field");
 }
 
@@ -2244,6 +2271,9 @@ static int
 xo_filter_op_close_instance (xo_handle_t *xop, xo_filter_t *xfp,
 			  const char *tag)
 {
+    if (xo_filter_is_empty(xfp))
+	return XO_STATUS_FULL;
+
     return xo_filter_close_pending(xop, xfp, tag, strlen(tag), "instance");
 }
 
@@ -2256,8 +2286,10 @@ static int
 xo_filter_op_close_container (xo_handle_t *xop, xo_filter_t *xfp,
 			   const char *tag)
 {
-    if (xfp != NULL && xfp->xf_trie != NULL
-	    && xfp->xf_status == XO_STATUS_PRED)
+    if (xo_filter_is_empty(xfp))
+	return XO_STATUS_FULL;
+
+    if (xfp->xf_status == XO_STATUS_PRED)
 	return xo_filter_close_pending(xop, xfp, tag, strlen(tag),
 				       "container");
 
@@ -2824,6 +2856,9 @@ xo_eval_parse_number (const char *str)
     errno = 0;
     int64_t ival = strtoll(str, &ep, 10);
     if (ep != str && xo_eval_number_end(ep)) {
+	if (errno == 0 && ival == 0 && *str == '-')
+	    return xo_eval_value_float(0, -0.0); /* No int64 -0 */
+
 	if (errno == 0) {
 	    value = xo_eval_value_make(C_INT64, 0, 0);
 	    value.xev_int64 = ival;
@@ -4057,6 +4092,17 @@ xo_eval_neg_big (xo_eval_value_t neg, xo_eval_value_t big)
 }
 
 /*
+ * An integer zero has no sign, but XPath's numbers (IEEE 754) have
+ * -0, which shows in "1 div -0" (-Infinity).  When the exact answer
+ * is -0, return it as a float.
+ */
+static inline xo_eval_value_t
+xo_eval_value_zero (int negative)
+{
+    return negative ? xo_eval_value_float(0, -0.0) : xo_eval_value_int64(0);
+}
+
+/*
  * Turn an operand into a number for arithmetic, keeping it as
  * strongly typed as we can: strings are parsed, booleans are 0 or 1.
  */
@@ -4208,11 +4254,15 @@ xo_eval_op_negate (XO_EVAL_ARGS)
 
     switch (value.xev_type) {
     case C_INT64:
+	if (value.xev_int64 == 0)
+	    return xo_eval_value_zero(TRUE);
 	if (value.xev_int64 != INT64_MIN)
 	    return xo_eval_value_int64(-value.xev_int64);
 	return xo_eval_value_uint64(xo_int64_mag(value.xev_int64));
 
     case C_UINT64:
+	if (value.xev_uint64 == 0)
+	    return xo_eval_value_zero(TRUE);
 	if (value.xev_uint64 <= INT64_MAX)
 	    return xo_eval_value_int64(-(int64_t) value.xev_uint64);
 	if (value.xev_uint64 == xo_int64_mag(INT64_MIN))
@@ -4243,8 +4293,11 @@ xo_eval_calc_div (XO_EVAL_CALC_ARGS)
 				   / xo_eval_cast_float(xop, xfp, right));
 
     if (xo_eval_get_int64(left, &li) && xo_eval_get_int64(right, &ri)
-	    && !(li == INT64_MIN && ri == -1) && li % ri == 0)
+	    && !(li == INT64_MIN && ri == -1) && li % ri == 0) {
+	if (li == 0)		/* "0 div -5" is -0 */
+	    return xo_eval_value_zero(ri < 0);
 	return xo_eval_value_int64(li / ri);
+    }
 
     if (xo_eval_get_uint64(left, &lu) && xo_eval_get_uint64(right, &ru)
 	    && lu % ru == 0)
@@ -4269,6 +4322,9 @@ xo_eval_calc_mul (XO_EVAL_CALC_ARGS)
     xo_eval_value_t result;
 
     if (xo_eval_get_int64(left, &li) && xo_eval_get_int64(right, &ri)) {
+	if (li == 0 || ri == 0)	/* "0 * -1" is -0 */
+	    return xo_eval_value_zero(li < 0 || ri < 0);
+
 	result = xo_int64_mul(li, ri);
 	if (!(result.xev_flags & XEVF_INVALID))
 	    return result;
@@ -4306,8 +4362,12 @@ xo_eval_calc_mod (XO_EVAL_CALC_ARGS)
     if (xo_eval_cast_float(xop, xfp, right) == 0)
 	return xo_eval_value_nan(0);
 
-    if (xo_eval_get_int64(left, &li) && xo_eval_get_int64(right, &ri))
-	return xo_eval_value_int64((ri == -1) ? 0 : li % ri);
+    if (xo_eval_get_int64(left, &li) && xo_eval_get_int64(right, &ri)) {
+	int64_t rem = (ri == -1) ? 0 : li % ri;
+	if (rem == 0)		/* "-4 mod 2" is -0 */
+	    return xo_eval_value_zero(li < 0);
+	return xo_eval_value_int64(rem);
+    }
 
     if (xo_eval_get_uint64(left, &lu) && xo_eval_get_uint64(right, &ru))
 	return xo_eval_value_uint64(lu % ru);
@@ -4544,6 +4604,8 @@ xo_eval_round_common (XO_EVAL_ARGS, xo_float_t (*round_fn)(xo_float_t))
 	return value;
 
     xo_float_t fval = round_fn(value.xev_float);
+    if (fval == 0 && signbit(fval))	/* -0 has no int64 form */
+	return xo_eval_value_float(0, fval);
 
     /* -2^63 and 2^63 are exact as doubles; INT64_MAX isn't */
     if (fval >= (xo_float_t) INT64_MIN && fval < -(xo_float_t) INT64_MIN)
@@ -4569,13 +4631,15 @@ xo_eval_func_floor (XO_EVAL_ARGS)
  * -2, where C's round() gives -3).  We don't use floor(x + 0.5),
  * since the addition itself can round (0.49999999999999994 + 0.5 is
  * 1.0); x - floor(x) is exact.  The infinities and NaN pass through.
+ * A negative value that rounds to zero gives -0, as XPath says.
  */
 static xo_float_t
 xo_round_half_up (xo_float_t fval)
 {
     xo_float_t fl = floor(fval);
+    xo_float_t rval = (fval - fl >= 0.5) ? fl + 1 : fl;
 
-    return (fval - fl >= 0.5) ? fl + 1 : fl;
+    return (rval == 0 && fval < 0) ? -0.0 : rval;
 }
 
 /*
@@ -10116,8 +10180,8 @@ xo_filter_promoted (xo_filter_t *xfp, xo_filter_status_t rc)
 static int
 xo_filter_op_key (XO_FILTER_KEY_SIGNATURE)
 {
-    if (xfp == NULL || xfp->xf_trie == NULL)
-	return 0;
+    if (xo_filter_is_empty(xfp))
+	return XO_STATUS_FULL;
 
     XO_DBG(xop, "xo_filter_key: '%.*s' = '%.*s'",
 	   (int) tlen, tag, (int) vlen, value);
@@ -10187,8 +10251,8 @@ xo_filter_op_attribute (xo_handle_t *xop, xo_filter_t *xfp,
 			const char *tag, xo_ssize_t tlen,
 			const char *value, xo_ssize_t vlen)
 {
-    if (xfp == NULL || xfp->xf_trie == NULL)
-	return 0;
+    if (xo_filter_is_empty(xfp))
+	return XO_STATUS_FULL;
 
     XO_DBG(xop, "xo_filter_attribute: '@%.*s' = '%.*s'",
 	   (int) tlen, tag, (int) vlen, value);
@@ -10370,8 +10434,8 @@ xo_filter_force_resolve_pred (xo_handle_t *xop, xo_filter_t *xfp,
 static int
 xo_filter_op_pred_field (XO_FILTER_PRED_FIELD_SIGNATURE)
 {
-    if (xfp == NULL || xfp->xf_trie == NULL)
-	return 0;
+    if (xo_filter_is_empty(xfp))
+	return XO_STATUS_FULL;
 
     if (xfp->xf_status != XO_STATUS_TRACK && xfp->xf_status != XO_STATUS_PRED)
 	return xfp->xf_status;

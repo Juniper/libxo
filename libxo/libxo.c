@@ -7803,8 +7803,12 @@ xo_filt_is_skippable (xo_handle_t *xop, xo_xff_flags_t flags,
 		      const char *name, xo_ssize_t nlen,
 		      xo_filter_status_t fstatus)
 {
-    /* If we're "full" open, don't skip anything */
-    if (fstatus == XO_STATUS_FULL)
+    /*
+     * If we're "full" open, don't skip anything.  ZERO means the
+     * filter has nothing to filter with (every path was refused),
+     * which keeps everything, as in xo_filt_want_output.
+     */
+    if (fstatus == XO_STATUS_FULL || fstatus == XO_STATUS_ZERO)
 	return FALSE;
 
     /* Unless we're dea, we continue to care about key fields */

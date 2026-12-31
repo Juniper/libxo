@@ -18,39 +18,46 @@
 %}
 
 /*
+ * Single-character aliases stay in comments: byacc makes a quoted
+ * single character into a char-literal token numbered by its ASCII
+ * value, which then shares a yytname[] slot with our token of that
+ * number (e.g. "!" (33) with K_COMMENT).
+ */
+
+/*
  * Literal tokens which may _not_ precede the multiplication operator
  */
-%token L_ASSIGN		    1  ":="
-%token L_AT		    2  "@"
-%token L_CBRACE		    3  "}"
-%token L_COMMA		    4  ","
-%token L_COLON		    5  ":"
-%token L_DAMPER		    6  "&&"
-%token L_DCOLON		    7  "::"
-%token L_DEQUALS	    8  "=="
-%token L_DOTDOT		    9  ".."
-%token L_DOTDOTDOT	    10 "..."
-%token L_DSLASH		    11 "//"
-%token L_DVBAR		    12 "||"
-%token L_EOS		    13 ";"
-%token L_EQUALS		    14 "="
-%token L_GRTR		    15 ">"
-%token L_GRTREQ		    16 ">="
-%token L_LESS		    17 "<"
-%token L_LESSEQ		    18 "<="
-%token L_MINUS		    19 "-"
-%token L_NOT		    20 "!"
-%token L_NOTEQUALS	    21 "!="
-%token L_OBRACE		    22 "{"
-%token L_OBRACK		    23 "["
-%token L_OPAREN		    24 "("
-%token L_PLUS		    25 "+"
-%token L_PLUSEQUALS	    26 "+="
-%token L_QUESTION	    27 "?"
-%token L_SLASH		    28 "/"
-%token L_STAR		    29 "*"
-%token L_UNDERSCORE	    30 "_"
-%token L_VBAR		    31 "|"
+%token L_ASSIGN		    1  /* ":=" */
+%token L_AT		    2  /* "@" */
+%token L_CBRACE		    3  /* "}" */
+%token L_COMMA		    4  /* "," */
+%token L_COLON		    5  /* ":" */
+%token L_DAMPER		    6  /* "&&" */
+%token L_DCOLON		    7  /* "::" */
+%token L_DEQUALS	    8  /* "==" */
+%token L_DOTDOT		    9  /* ".." */
+%token L_DOTDOTDOT	    10 /* "..." */
+%token L_DSLASH		    11 /* "//" */
+%token L_DVBAR		    12 /* "||" */
+%token L_EOS		    13 /* ";" */
+%token L_EQUALS		    14 /* "=" */
+%token L_GRTR		    15 /* ">" */
+%token L_GRTREQ		    16 /* ">=" */
+%token L_LESS		    17 /* "<" */
+%token L_LESSEQ		    18 /* "<=" */
+%token L_MINUS		    19 /* "-" */
+%token L_NOT		    20 /* "!" */
+%token L_NOTEQUALS	    21 /* "!=" */
+%token L_OBRACE		    22 /* "{" */
+%token L_OBRACK		    23 /* "[" */
+%token L_OPAREN		    24 /* "(" */
+%token L_PLUS		    25 /* "+" */
+%token L_PLUSEQUALS	    26 /* "+=" */
+%token L_QUESTION	    27 /* "?" */
+%token L_SLASH		    28 /* "/" */
+%token L_STAR		    29 /* "*" */
+%token L_UNDERSCORE	    30 /* "_" */
+%token L_VBAR		    31 /* "|" */
 
 %token L_LAST		    32 /* Last literal token value */
 
@@ -81,9 +88,9 @@
  */
 %token M_MULTIPLICATION_TEST_LAST 45 /* Magic marker: highest token number */
 %token L_ASTERISK	    46 /* "*" */
-%token L_CBRACK		    47 "]"
-%token L_CPAREN		    48 ")"
-%token L_DOT		    49 "."
+%token L_CBRACK		    47 /* "]" */
+%token L_CPAREN		    48 /* ")" */
+%token L_DOT		    49 /* "." */
 
 /*
  * Token types: generic tokens (returned via ss_token)
