@@ -360,7 +360,7 @@ add parsed: 'a[1 + 'x' * count(b)]/c[@d and not(e)]'
                                   C_ELEMENT [b]
           C_ELEMENT [c]
               C_PREDICATE
-                  '(' [and]
+                  K_AND [and]
                       C_ATTRIBUTE [d]
                       T_FUNCTION_NAME [not]
                           C_PATH

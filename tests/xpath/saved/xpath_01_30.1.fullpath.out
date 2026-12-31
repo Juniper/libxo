@@ -2,6 +2,8 @@
 /one[two='4']/output='yes'
 /top/item/name='yes'
 /top/item/name='yes'
+/a/c/b='yes'
+/a/c/b='yes'
 /data/other='yes'
 /data/other='yes'
 /data/a/b='1'

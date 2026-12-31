@@ -271,7 +271,7 @@ main: status: zero
 main: input 'v comment()'
 view: 'comment()'
   C_PATH
-      '!' [comment]
+      K_COMMENT [comment]
   info: path, node 5
   alts: 1
     alt 0: node 5

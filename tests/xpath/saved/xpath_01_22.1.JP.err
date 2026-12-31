@@ -105,7 +105,7 @@ added filter: 0
     000011: type 74 (C_PATH), str 0 [], contents 1, next 0, prev 0
         000001: type 70 (C_ELEMENT), str 1 [socket], contents 2, next 0, prev 0
             000002: type 75 (C_PREDICATE), str 0 [], contents 4, next 0, prev 0
-                000004: type 40 ('('), str 12 [and], contents 3, next 0, prev 0
+                000004: type 40 (K_AND), str 12 [and], contents 3, next 0, prev 0
                     000003: type 53 (T_NUMBER), str 10 [2], contents 0, next 6, prev 0
                     000006: type 14 (L_EQUALS), str 25 [=], contents 7, next 0, prev 3
                         000007: type 74 (C_PATH), str 0 [], contents 5, next 8, prev 0

@@ -3,7 +3,8 @@
 # unsupported by default.  A predicate that reads the node's subtree
 # (text(), ".", a child path) is decided at close; one that reaches
 # outside the subtree and ancestors is refused, as are ".." and
-# text() as pattern steps.
+# text() as pattern steps.  A refused filter is dropped: with nothing
+# left to filter with, everything is emitted.
 #
 
 # Test 1: text() of a leaf (expect: the two "beta" names)
@@ -77,4 +78,14 @@ i xpath_01_28.inc
 r
 f predicate-paths dotdot
 ?item[document(../one)]
+i xpath_01_28.inc
+
+# Test 13: a refused filter after an accepted one leaves the accepted
+# one in place (expect: the two "beta" names, well-formed:
+#   <one a="1"><item><name>beta</name></item></one>
+#   <two a="2"><item><name>beta</name></item></two>)
+r
+f text dotdot
+?name[text() = 'beta']
+?one/../two
 i xpath_01_28.inc

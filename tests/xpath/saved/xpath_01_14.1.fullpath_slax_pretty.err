@@ -562,8 +562,8 @@ added filter: 0
     000026: type 74 (C_PATH), str 0 [], contents 1, next 0, prev 0
         000001: type 70 (C_ELEMENT), str 1 [item], contents 2, next 0, prev 0
             000002: type 75 (C_PREDICATE), str 0 [], contents 16, next 0, prev 0
-                000016: type 40 ('('), str 36 [and], contents 9, next 0, prev 0
-                    000009: type 40 ('('), str 20 [and], contents 5, next 21, prev 0
+                000016: type 40 (K_AND), str 36 [and], contents 9, next 0, prev 0
+                    000009: type 40 (K_AND), str 20 [and], contents 5, next 21, prev 0
                         000005: type 14 (L_EQUALS), str 14 [=], contents 3, next 13, prev 0
                             000003: type 86 (C_UNI_MINUS), str 8 [-], contents 6, next 7, prev 0
                                 000006: type 74 (C_PATH), str 0 [], contents 4, next 0, prev 0

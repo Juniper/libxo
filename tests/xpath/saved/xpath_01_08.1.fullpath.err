@@ -6,7 +6,7 @@ added filter: 0
         000001: type 67 (C_ABSOLUTE), str 1 [/], contents 0, next 2, prev 0
         000002: type 70 (C_ELEMENT), str 3 [one], contents 3, next 15, prev 1
             000003: type 75 (C_PREDICATE), str 0 [], contents 8, next 0, prev 0
-                000008: type 40 ('('), str 17 [&&], contents 5, next 0, prev 0
+                000008: type 40 (K_AND), str 17 [&&], contents 5, next 0, prev 0
                     000005: type 15 (L_GRTR), str 11 [>], contents 6, next 10, prev 0
                         000006: type 74 (C_PATH), str 0 [], contents 4, next 7, prev 0
                             000004: type 70 (C_ELEMENT), str 9 [a], contents 0, next 0, prev 0
@@ -41,7 +41,7 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
         000001: type 67 (C_ABSOLUTE), str 1 [/], contents 0, next 2, prev 0
         000002: type 70 (C_ELEMENT), str 3 [one], contents 3, next 15, prev 1
             000003: type 75 (C_PREDICATE), str 0 [], contents 8, next 0, prev 0
-                000008: type 40 ('('), str 17 [&&], contents 5, next 0, prev 0
+                000008: type 40 (K_AND), str 17 [&&], contents 5, next 0, prev 0
                     000005: type 15 (L_GRTR), str 11 [>], contents 6, next 10, prev 0
                         000006: type 74 (C_PATH), str 0 [], contents 4, next 7, prev 0
                             000004: type 70 (C_ELEMENT), str 9 [a], contents 0, next 0, prev 0
@@ -194,7 +194,7 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
         000001: type 67 (C_ABSOLUTE), str 1 [/], contents 0, next 2, prev 0
         000002: type 70 (C_ELEMENT), str 3 [one], contents 3, next 15, prev 1
             000003: type 75 (C_PREDICATE), str 0 [], contents 8, next 0, prev 0
-                000008: type 40 ('('), str 17 [&&], contents 5, next 0, prev 0
+                000008: type 40 (K_AND), str 17 [&&], contents 5, next 0, prev 0
                     000005: type 15 (L_GRTR), str 11 [>], contents 6, next 10, prev 0
                         000006: type 74 (C_PATH), str 0 [], contents 4, next 7, prev 0
                             000004: type 70 (C_ELEMENT), str 9 [a], contents 0, next 0, prev 0

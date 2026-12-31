@@ -156,6 +156,7 @@ main: work: rc: 6
 main: status: zero
 main: input '=b yes'
 main: field: 'b'='yes'
+main: work: rc: 15
 main: status: zero
 main: input '-c'
 main: status: zero
@@ -178,6 +179,7 @@ main: work: rc: 6
 main: status: zero
 main: input '=b yes'
 main: field: 'b'='yes'
+main: work: rc: 15
 main: status: zero
 main: input '-c'
 main: status: zero
@@ -390,7 +392,7 @@ add parsed: 'a[1 + 'x' * count(b)]/c[@d and not(e)]'
                                   C_ELEMENT [b]
           C_ELEMENT [c]
               C_PREDICATE
-                  '(' [and]
+                  K_AND [and]
                       C_ATTRIBUTE [d]
                       T_FUNCTION_NAME [not]
                           C_PATH

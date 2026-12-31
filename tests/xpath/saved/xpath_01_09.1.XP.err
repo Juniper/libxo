@@ -83,7 +83,7 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
                                     000004: type 70 (C_ELEMENT), str 9 [three], contents 0, next 0, prev 0
                                 000007: type 53 (T_NUMBER), str 17 [3], contents 0, next 0, prev 6
                         000010: type 53 (T_NUMBER), str 25 [4], contents 0, next 0, prev 3
-                    000017: type 42 ('*'), str 41 [mod], contents 12, next 0, prev 9
+                    000017: type 42 (K_MOD), str 41 [mod], contents 12, next 0, prev 9
                         000012: type 71 (C_EXPR), str 30 [(], contents 14, next 18, prev 0
                             000014: type 19 (L_MINUS), str 35 [-], contents 13, next 0, prev 0
                                 000013: type 53 (T_NUMBER), str 32 [10], contents 0, next 15, prev 0

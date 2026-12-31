@@ -385,10 +385,8 @@ EXTRA_DIST += xpath_02.c
 WALK_BACKENDS = tree stream
 
 # Inputs to leave out of test-walk, e.g. "WALK_SKIP = xpath_01_23".
-# xpath_01_28 has refused filters: xpath_01 emits nothing for them,
-# while xpath_02, left with no filter, passes everything.
 # xpath_01_30 adds its filters with "p", which xpath_02 doesn't have.
-WALK_SKIP = xpath_01_28 xpath_01_30
+WALK_SKIP = xpath_01_30
 
 TEST_NUM = *
 

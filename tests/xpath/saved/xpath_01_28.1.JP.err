@@ -3,7 +3,8 @@ main: input '# text() and ".." in match patterns.  "f" allows features that are'
 main: input '# unsupported by default.  A predicate that reads the node's subtree'
 main: input '# (text(), ".", a child path) is decided at close; one that reaches'
 main: input '# outside the subtree and ancestors is refused, as are ".." and'
-main: input '# text() as pattern steps.'
+main: input '# text() as pattern steps.  A refused filter is dropped: with nothing'
+main: input '# left to filter with, everything is emitted.'
 main: input '#'
 main: input ''
 main: input '# Test 1: text() of a leaf (expect: the two "beta" names)'
@@ -282,22 +283,28 @@ main: work: rc: 8
 main: status: zero
 main: input '= name alpha'
 main: field: 'name'='alpha'
+main: work: rc: 23
 main: status: zero
 main: input '= size 10'
 main: field: 'size'='10'
+main: work: rc: 22
 main: status: zero
 main: input '> item'
+main: work: rc: 8
 main: status: zero
 main: input '< item'
-main: work: rc: 8
+main: work: rc: 10
 main: status: zero
 main: input '= name beta'
 main: field: 'name'='beta'
+main: work: rc: 22
 main: status: zero
 main: input '= size 20'
 main: field: 'size'='20'
+main: work: rc: 22
 main: status: zero
 main: input '> item'
+main: work: rc: 8
 main: status: zero
 main: input '} item'
 main: status: zero
@@ -317,11 +324,14 @@ main: work: rc: 8
 main: status: zero
 main: input '= name beta'
 main: field: 'name'='beta'
+main: work: rc: 22
 main: status: zero
 main: input '= size 30'
 main: field: 'size'='30'
+main: work: rc: 22
 main: status: zero
 main: input '> item'
+main: work: rc: 8
 main: status: zero
 main: input '} item'
 main: status: zero
@@ -356,22 +366,28 @@ main: work: rc: 8
 main: status: zero
 main: input '= name alpha'
 main: field: 'name'='alpha'
+main: work: rc: 23
 main: status: zero
 main: input '= size 10'
 main: field: 'size'='10'
+main: work: rc: 22
 main: status: zero
 main: input '> item'
+main: work: rc: 8
 main: status: zero
 main: input '< item'
-main: work: rc: 8
+main: work: rc: 10
 main: status: zero
 main: input '= name beta'
 main: field: 'name'='beta'
+main: work: rc: 22
 main: status: zero
 main: input '= size 20'
 main: field: 'size'='20'
+main: work: rc: 22
 main: status: zero
 main: input '> item'
+main: work: rc: 8
 main: status: zero
 main: input '} item'
 main: status: zero
@@ -391,11 +407,14 @@ main: work: rc: 8
 main: status: zero
 main: input '= name beta'
 main: field: 'name'='beta'
+main: work: rc: 22
 main: status: zero
 main: input '= size 30'
 main: field: 'size'='30'
+main: work: rc: 22
 main: status: zero
 main: input '> item'
+main: work: rc: 8
 main: status: zero
 main: input '} item'
 main: status: zero
@@ -430,22 +449,28 @@ main: work: rc: 8
 main: status: zero
 main: input '= name alpha'
 main: field: 'name'='alpha'
+main: work: rc: 23
 main: status: zero
 main: input '= size 10'
 main: field: 'size'='10'
+main: work: rc: 22
 main: status: zero
 main: input '> item'
+main: work: rc: 8
 main: status: zero
 main: input '< item'
-main: work: rc: 8
+main: work: rc: 10
 main: status: zero
 main: input '= name beta'
 main: field: 'name'='beta'
+main: work: rc: 22
 main: status: zero
 main: input '= size 20'
 main: field: 'size'='20'
+main: work: rc: 22
 main: status: zero
 main: input '> item'
+main: work: rc: 8
 main: status: zero
 main: input '} item'
 main: status: zero
@@ -465,11 +490,14 @@ main: work: rc: 8
 main: status: zero
 main: input '= name beta'
 main: field: 'name'='beta'
+main: work: rc: 22
 main: status: zero
 main: input '= size 30'
 main: field: 'size'='30'
+main: work: rc: 22
 main: status: zero
 main: input '> item'
+main: work: rc: 8
 main: status: zero
 main: input '} item'
 main: status: zero
@@ -504,22 +532,28 @@ main: work: rc: 8
 main: status: zero
 main: input '= name alpha'
 main: field: 'name'='alpha'
+main: work: rc: 23
 main: status: zero
 main: input '= size 10'
 main: field: 'size'='10'
+main: work: rc: 22
 main: status: zero
 main: input '> item'
+main: work: rc: 8
 main: status: zero
 main: input '< item'
-main: work: rc: 8
+main: work: rc: 10
 main: status: zero
 main: input '= name beta'
 main: field: 'name'='beta'
+main: work: rc: 22
 main: status: zero
 main: input '= size 20'
 main: field: 'size'='20'
+main: work: rc: 22
 main: status: zero
 main: input '> item'
+main: work: rc: 8
 main: status: zero
 main: input '} item'
 main: status: zero
@@ -539,11 +573,14 @@ main: work: rc: 8
 main: status: zero
 main: input '= name beta'
 main: field: 'name'='beta'
+main: work: rc: 22
 main: status: zero
 main: input '= size 30'
 main: field: 'size'='30'
+main: work: rc: 22
 main: status: zero
 main: input '> item'
+main: work: rc: 8
 main: status: zero
 main: input '} item'
 main: status: zero
@@ -576,22 +613,28 @@ main: work: rc: 8
 main: status: zero
 main: input '= name alpha'
 main: field: 'name'='alpha'
+main: work: rc: 23
 main: status: zero
 main: input '= size 10'
 main: field: 'size'='10'
+main: work: rc: 22
 main: status: zero
 main: input '> item'
+main: work: rc: 8
 main: status: zero
 main: input '< item'
-main: work: rc: 8
+main: work: rc: 10
 main: status: zero
 main: input '= name beta'
 main: field: 'name'='beta'
+main: work: rc: 22
 main: status: zero
 main: input '= size 20'
 main: field: 'size'='20'
+main: work: rc: 22
 main: status: zero
 main: input '> item'
+main: work: rc: 8
 main: status: zero
 main: input '} item'
 main: status: zero
@@ -611,11 +654,14 @@ main: work: rc: 8
 main: status: zero
 main: input '= name beta'
 main: field: 'name'='beta'
+main: work: rc: 22
 main: status: zero
 main: input '= size 30'
 main: field: 'size'='30'
+main: work: rc: 22
 main: status: zero
 main: input '> item'
+main: work: rc: 8
 main: status: zero
 main: input '} item'
 main: status: zero
@@ -650,22 +696,28 @@ main: work: rc: 8
 main: status: zero
 main: input '= name alpha'
 main: field: 'name'='alpha'
+main: work: rc: 23
 main: status: zero
 main: input '= size 10'
 main: field: 'size'='10'
+main: work: rc: 22
 main: status: zero
 main: input '> item'
+main: work: rc: 8
 main: status: zero
 main: input '< item'
-main: work: rc: 8
+main: work: rc: 10
 main: status: zero
 main: input '= name beta'
 main: field: 'name'='beta'
+main: work: rc: 22
 main: status: zero
 main: input '= size 20'
 main: field: 'size'='20'
+main: work: rc: 22
 main: status: zero
 main: input '> item'
+main: work: rc: 8
 main: status: zero
 main: input '} item'
 main: status: zero
@@ -685,11 +737,14 @@ main: work: rc: 8
 main: status: zero
 main: input '= name beta'
 main: field: 'name'='beta'
+main: work: rc: 22
 main: status: zero
 main: input '= size 30'
 main: field: 'size'='30'
+main: work: rc: 22
 main: status: zero
 main: input '> item'
+main: work: rc: 8
 main: status: zero
 main: input '} item'
 main: status: zero
@@ -907,22 +962,28 @@ main: work: rc: 8
 main: status: zero
 main: input '= name alpha'
 main: field: 'name'='alpha'
+main: work: rc: 23
 main: status: zero
 main: input '= size 10'
 main: field: 'size'='10'
+main: work: rc: 22
 main: status: zero
 main: input '> item'
+main: work: rc: 8
 main: status: zero
 main: input '< item'
-main: work: rc: 8
+main: work: rc: 10
 main: status: zero
 main: input '= name beta'
 main: field: 'name'='beta'
+main: work: rc: 22
 main: status: zero
 main: input '= size 20'
 main: field: 'size'='20'
+main: work: rc: 22
 main: status: zero
 main: input '> item'
+main: work: rc: 8
 main: status: zero
 main: input '} item'
 main: status: zero
@@ -942,14 +1003,116 @@ main: work: rc: 8
 main: status: zero
 main: input '= name beta'
 main: field: 'name'='beta'
+main: work: rc: 22
 main: status: zero
 main: input '= size 30'
 main: field: 'size'='30'
+main: work: rc: 22
 main: status: zero
 main: input '> item'
+main: work: rc: 8
 main: status: zero
 main: input '} item'
 main: status: zero
 main: input '- two'
 main: status: zero
 main: status: zero
+main: input ''
+main: input '# Test 13: a refused filter after an accepted one leaves the accepted'
+main: input '# one in place (expect: the two "beta" names, well-formed:'
+main: input '#   <one a="1"><item><name>beta</name></item></one>'
+main: input '#   <two a="2"><item><name>beta</name></item></two>)'
+main: input 'r'
+main: status: zero
+main: input 'f text dotdot'
+main: status: zero
+main: input '?name[text() = 'beta']'
+adding filter: 'name[text() = 'beta']'
+added filter: 0
+--- 0: 11
+    000011: type 74 (C_PATH), str 0 [], contents 1, next 0, prev 0
+        000001: type 70 (C_ELEMENT), str 1 [name], contents 2, next 0, prev 0
+            000002: type 75 (C_PREDICATE), str 0 [], contents 6, next 0, prev 0
+                000006: type 14 (L_EQUALS), str 17 [=], contents 7, next 0, prev 0
+                    000007: type 74 (C_PATH), str 0 [], contents 3, next 8, prev 0
+                        000003: type 38 (K_TEXT), str 8 [text], contents 0, next 0, prev 0
+                    000008: type 54 (T_QUOTED), str 19 [beta], contents 0, next 0, prev 7
+main: status: zero
+main: input '?one/../two'
+adding filter: 'one/../two'
+xpath_01: filter pattern step is unsupported: parent axis ('..')
+xpath_01: could not add the requested filter
+added filter: -1
+--- 0: 11
+    000011: type 74 (C_PATH), str 0 [], contents 1, next 0, prev 0
+        000001: type 70 (C_ELEMENT), str 1 [name], contents 2, next 0, prev 0
+            000002: type 75 (C_PREDICATE), str 0 [], contents 6, next 0, prev 0
+                000006: type 14 (L_EQUALS), str 17 [=], contents 7, next 0, prev 0
+                    000007: type 74 (C_PATH), str 0 [], contents 3, next 8, prev 0
+                        000003: type 38 (K_TEXT), str 8 [text], contents 0, next 0, prev 0
+                    000008: type 54 (T_QUOTED), str 19 [beta], contents 0, next 0, prev 7
+main: status: zero
+main: input 'i xpath_01_28.inc'
+main: include: '../../../tests/xpath/xpath_01_28.inc'
+main: input '@ a 1'
+main: attr: 'a'='1'
+main: status: track
+main: input '+ one'
+main: work: rc: 13
+main: status: track
+main: input '{ item'
+main: work: rc: 14
+main: status: track
+main: input '< item'
+main: work: rc: 8
+main: status: track
+main: input '= name alpha'
+main: field: 'name'='alpha'
+main: status: track
+main: input '= size 10'
+main: field: 'size'='10'
+main: status: track
+main: input '> item'
+main: status: track
+main: input '< item'
+main: work: rc: 8
+main: status: track
+main: input '= name beta'
+main: field: 'name'='beta'
+main: status: track
+main: input '= size 20'
+main: field: 'size'='20'
+main: status: track
+main: input '> item'
+main: work: rc: 8
+main: status: track
+main: input '} item'
+main: status: track
+main: input '- one'
+main: status: track
+main: input '@ a 2'
+main: attr: 'a'='2'
+main: status: track
+main: input '+ two'
+main: work: rc: 13
+main: status: track
+main: input '{ item'
+main: work: rc: 14
+main: status: track
+main: input '< item'
+main: work: rc: 8
+main: status: track
+main: input '= name beta'
+main: field: 'name'='beta'
+main: status: track
+main: input '= size 30'
+main: field: 'size'='30'
+main: status: track
+main: input '> item'
+main: work: rc: 8
+main: status: track
+main: input '} item'
+main: status: track
+main: input '- two'
+main: status: track
+main: status: track

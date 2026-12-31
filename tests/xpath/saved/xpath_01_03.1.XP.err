@@ -369,7 +369,7 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
                             000112: type 70 (C_ELEMENT), str 247 [are], contents 0, next 0, prev 0
         000116: type 70 (C_ELEMENT), str 255 [maybe], contents 117, next 0, prev 101
             000117: type 75 (C_PREDICATE), str 0 [], contents 122, next 0, prev 0
-                000122: type 40 ('('), str 269 [&&], contents 119, next 0, prev 0
+                000122: type 40 (K_AND), str 269 [&&], contents 119, next 0, prev 0
                     000119: type 17 (L_LESS), str 265 [<], contents 120, next 125, prev 0
                         000120: type 74 (C_PATH), str 0 [], contents 118, next 123, prev 0
                             000118: type 70 (C_ELEMENT), str 263 [x], contents 0, next 0, prev 0
@@ -482,7 +482,7 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
                             000112: type 70 (C_ELEMENT), str 247 [are], contents 0, next 0, prev 0
         000116: type 70 (C_ELEMENT), str 255 [maybe], contents 117, next 0, prev 101
             000117: type 75 (C_PREDICATE), str 0 [], contents 122, next 0, prev 0
-                000122: type 40 ('('), str 269 [&&], contents 119, next 0, prev 0
+                000122: type 40 (K_AND), str 269 [&&], contents 119, next 0, prev 0
                     000119: type 17 (L_LESS), str 265 [<], contents 120, next 125, prev 0
                         000120: type 74 (C_PATH), str 0 [], contents 118, next 123, prev 0
                             000118: type 70 (C_ELEMENT), str 263 [x], contents 0, next 0, prev 0
@@ -595,7 +595,7 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
                             000112: type 70 (C_ELEMENT), str 247 [are], contents 0, next 0, prev 0
         000116: type 70 (C_ELEMENT), str 255 [maybe], contents 117, next 0, prev 101
             000117: type 75 (C_PREDICATE), str 0 [], contents 122, next 0, prev 0
-                000122: type 40 ('('), str 269 [&&], contents 119, next 0, prev 0
+                000122: type 40 (K_AND), str 269 [&&], contents 119, next 0, prev 0
                     000119: type 17 (L_LESS), str 265 [<], contents 120, next 125, prev 0
                         000120: type 74 (C_PATH), str 0 [], contents 118, next 123, prev 0
                             000118: type 70 (C_ELEMENT), str 263 [x], contents 0, next 0, prev 0
@@ -709,7 +709,7 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
                             000112: type 70 (C_ELEMENT), str 247 [are], contents 0, next 0, prev 0
         000116: type 70 (C_ELEMENT), str 255 [maybe], contents 117, next 0, prev 101
             000117: type 75 (C_PREDICATE), str 0 [], contents 122, next 0, prev 0
-                000122: type 40 ('('), str 269 [&&], contents 119, next 0, prev 0
+                000122: type 40 (K_AND), str 269 [&&], contents 119, next 0, prev 0
                     000119: type 17 (L_LESS), str 265 [<], contents 120, next 125, prev 0
                         000120: type 74 (C_PATH), str 0 [], contents 118, next 123, prev 0
                             000118: type 70 (C_ELEMENT), str 263 [x], contents 0, next 0, prev 0
@@ -823,7 +823,7 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
                             000112: type 70 (C_ELEMENT), str 247 [are], contents 0, next 0, prev 0
         000116: type 70 (C_ELEMENT), str 255 [maybe], contents 117, next 0, prev 101
             000117: type 75 (C_PREDICATE), str 0 [], contents 122, next 0, prev 0
-                000122: type 40 ('('), str 269 [&&], contents 119, next 0, prev 0
+                000122: type 40 (K_AND), str 269 [&&], contents 119, next 0, prev 0
                     000119: type 17 (L_LESS), str 265 [<], contents 120, next 125, prev 0
                         000120: type 74 (C_PATH), str 0 [], contents 118, next 123, prev 0
                             000118: type 70 (C_ELEMENT), str 263 [x], contents 0, next 0, prev 0
@@ -937,7 +937,7 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
                             000112: type 70 (C_ELEMENT), str 247 [are], contents 0, next 0, prev 0
         000116: type 70 (C_ELEMENT), str 255 [maybe], contents 117, next 0, prev 101
             000117: type 75 (C_PREDICATE), str 0 [], contents 122, next 0, prev 0
-                000122: type 40 ('('), str 269 [&&], contents 119, next 0, prev 0
+                000122: type 40 (K_AND), str 269 [&&], contents 119, next 0, prev 0
                     000119: type 17 (L_LESS), str 265 [<], contents 120, next 125, prev 0
                         000120: type 74 (C_PATH), str 0 [], contents 118, next 123, prev 0
                             000118: type 70 (C_ELEMENT), str 263 [x], contents 0, next 0, prev 0
@@ -1051,7 +1051,7 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
                             000112: type 70 (C_ELEMENT), str 247 [are], contents 0, next 0, prev 0
         000116: type 70 (C_ELEMENT), str 255 [maybe], contents 117, next 0, prev 101
             000117: type 75 (C_PREDICATE), str 0 [], contents 122, next 0, prev 0
-                000122: type 40 ('('), str 269 [&&], contents 119, next 0, prev 0
+                000122: type 40 (K_AND), str 269 [&&], contents 119, next 0, prev 0
                     000119: type 17 (L_LESS), str 265 [<], contents 120, next 125, prev 0
                         000120: type 74 (C_PATH), str 0 [], contents 118, next 123, prev 0
                             000118: type 70 (C_ELEMENT), str 263 [x], contents 0, next 0, prev 0
@@ -1164,7 +1164,7 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
                             000112: type 70 (C_ELEMENT), str 247 [are], contents 0, next 0, prev 0
         000116: type 70 (C_ELEMENT), str 255 [maybe], contents 117, next 0, prev 101
             000117: type 75 (C_PREDICATE), str 0 [], contents 122, next 0, prev 0
-                000122: type 40 ('('), str 269 [&&], contents 119, next 0, prev 0
+                000122: type 40 (K_AND), str 269 [&&], contents 119, next 0, prev 0
                     000119: type 17 (L_LESS), str 265 [<], contents 120, next 125, prev 0
                         000120: type 74 (C_PATH), str 0 [], contents 118, next 123, prev 0
                             000118: type 70 (C_ELEMENT), str 263 [x], contents 0, next 0, prev 0
@@ -1277,7 +1277,7 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
                             000112: type 70 (C_ELEMENT), str 247 [are], contents 0, next 0, prev 0
         000116: type 70 (C_ELEMENT), str 255 [maybe], contents 117, next 0, prev 101
             000117: type 75 (C_PREDICATE), str 0 [], contents 122, next 0, prev 0
-                000122: type 40 ('('), str 269 [&&], contents 119, next 0, prev 0
+                000122: type 40 (K_AND), str 269 [&&], contents 119, next 0, prev 0
                     000119: type 17 (L_LESS), str 265 [<], contents 120, next 125, prev 0
                         000120: type 74 (C_PATH), str 0 [], contents 118, next 123, prev 0
                             000118: type 70 (C_ELEMENT), str 263 [x], contents 0, next 0, prev 0
@@ -1390,7 +1390,7 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
                             000112: type 70 (C_ELEMENT), str 247 [are], contents 0, next 0, prev 0
         000116: type 70 (C_ELEMENT), str 255 [maybe], contents 117, next 0, prev 101
             000117: type 75 (C_PREDICATE), str 0 [], contents 122, next 0, prev 0
-                000122: type 40 ('('), str 269 [&&], contents 119, next 0, prev 0
+                000122: type 40 (K_AND), str 269 [&&], contents 119, next 0, prev 0
                     000119: type 17 (L_LESS), str 265 [<], contents 120, next 125, prev 0
                         000120: type 74 (C_PATH), str 0 [], contents 118, next 123, prev 0
                             000118: type 70 (C_ELEMENT), str 263 [x], contents 0, next 0, prev 0
@@ -1503,7 +1503,7 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
                             000112: type 70 (C_ELEMENT), str 247 [are], contents 0, next 0, prev 0
         000116: type 70 (C_ELEMENT), str 255 [maybe], contents 117, next 0, prev 101
             000117: type 75 (C_PREDICATE), str 0 [], contents 122, next 0, prev 0
-                000122: type 40 ('('), str 269 [&&], contents 119, next 0, prev 0
+                000122: type 40 (K_AND), str 269 [&&], contents 119, next 0, prev 0
                     000119: type 17 (L_LESS), str 265 [<], contents 120, next 125, prev 0
                         000120: type 74 (C_PATH), str 0 [], contents 118, next 123, prev 0
                             000118: type 70 (C_ELEMENT), str 263 [x], contents 0, next 0, prev 0
@@ -1614,7 +1614,7 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
                             000112: type 70 (C_ELEMENT), str 247 [are], contents 0, next 0, prev 0
         000116: type 70 (C_ELEMENT), str 255 [maybe], contents 117, next 0, prev 101
             000117: type 75 (C_PREDICATE), str 0 [], contents 122, next 0, prev 0
-                000122: type 40 ('('), str 269 [&&], contents 119, next 0, prev 0
+                000122: type 40 (K_AND), str 269 [&&], contents 119, next 0, prev 0
                     000119: type 17 (L_LESS), str 265 [<], contents 120, next 125, prev 0
                         000120: type 74 (C_PATH), str 0 [], contents 118, next 123, prev 0
                             000118: type 70 (C_ELEMENT), str 263 [x], contents 0, next 0, prev 0
@@ -1731,7 +1731,7 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
                             000112: type 70 (C_ELEMENT), str 247 [are], contents 0, next 0, prev 0
         000116: type 70 (C_ELEMENT), str 255 [maybe], contents 117, next 0, prev 101
             000117: type 75 (C_PREDICATE), str 0 [], contents 122, next 0, prev 0
-                000122: type 40 ('('), str 269 [&&], contents 119, next 0, prev 0
+                000122: type 40 (K_AND), str 269 [&&], contents 119, next 0, prev 0
                     000119: type 17 (L_LESS), str 265 [<], contents 120, next 125, prev 0
                         000120: type 74 (C_PATH), str 0 [], contents 118, next 123, prev 0
                             000118: type 70 (C_ELEMENT), str 263 [x], contents 0, next 0, prev 0
@@ -1848,7 +1848,7 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
                             000112: type 70 (C_ELEMENT), str 247 [are], contents 0, next 0, prev 0
         000116: type 70 (C_ELEMENT), str 255 [maybe], contents 117, next 0, prev 101
             000117: type 75 (C_PREDICATE), str 0 [], contents 122, next 0, prev 0
-                000122: type 40 ('('), str 269 [&&], contents 119, next 0, prev 0
+                000122: type 40 (K_AND), str 269 [&&], contents 119, next 0, prev 0
                     000119: type 17 (L_LESS), str 265 [<], contents 120, next 125, prev 0
                         000120: type 74 (C_PATH), str 0 [], contents 118, next 123, prev 0
                             000118: type 70 (C_ELEMENT), str 263 [x], contents 0, next 0, prev 0
@@ -1965,7 +1965,7 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
                             000112: type 70 (C_ELEMENT), str 247 [are], contents 0, next 0, prev 0
         000116: type 70 (C_ELEMENT), str 255 [maybe], contents 117, next 0, prev 101
             000117: type 75 (C_PREDICATE), str 0 [], contents 122, next 0, prev 0
-                000122: type 40 ('('), str 269 [&&], contents 119, next 0, prev 0
+                000122: type 40 (K_AND), str 269 [&&], contents 119, next 0, prev 0
                     000119: type 17 (L_LESS), str 265 [<], contents 120, next 125, prev 0
                         000120: type 74 (C_PATH), str 0 [], contents 118, next 123, prev 0
                             000118: type 70 (C_ELEMENT), str 263 [x], contents 0, next 0, prev 0
@@ -2082,7 +2082,7 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
                             000112: type 70 (C_ELEMENT), str 247 [are], contents 0, next 0, prev 0
         000116: type 70 (C_ELEMENT), str 255 [maybe], contents 117, next 0, prev 101
             000117: type 75 (C_PREDICATE), str 0 [], contents 122, next 0, prev 0
-                000122: type 40 ('('), str 269 [&&], contents 119, next 0, prev 0
+                000122: type 40 (K_AND), str 269 [&&], contents 119, next 0, prev 0
                     000119: type 17 (L_LESS), str 265 [<], contents 120, next 125, prev 0
                         000120: type 74 (C_PATH), str 0 [], contents 118, next 123, prev 0
                             000118: type 70 (C_ELEMENT), str 263 [x], contents 0, next 0, prev 0
@@ -2197,7 +2197,7 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
                             000112: type 70 (C_ELEMENT), str 247 [are], contents 0, next 0, prev 0
         000116: type 70 (C_ELEMENT), str 255 [maybe], contents 117, next 0, prev 101
             000117: type 75 (C_PREDICATE), str 0 [], contents 122, next 0, prev 0
-                000122: type 40 ('('), str 269 [&&], contents 119, next 0, prev 0
+                000122: type 40 (K_AND), str 269 [&&], contents 119, next 0, prev 0
                     000119: type 17 (L_LESS), str 265 [<], contents 120, next 125, prev 0
                         000120: type 74 (C_PATH), str 0 [], contents 118, next 123, prev 0
                             000118: type 70 (C_ELEMENT), str 263 [x], contents 0, next 0, prev 0
@@ -2322,7 +2322,7 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
                             000112: type 70 (C_ELEMENT), str 247 [are], contents 0, next 0, prev 0
         000116: type 70 (C_ELEMENT), str 255 [maybe], contents 117, next 0, prev 101
             000117: type 75 (C_PREDICATE), str 0 [], contents 122, next 0, prev 0
-                000122: type 40 ('('), str 269 [&&], contents 119, next 0, prev 0
+                000122: type 40 (K_AND), str 269 [&&], contents 119, next 0, prev 0
                     000119: type 17 (L_LESS), str 265 [<], contents 120, next 125, prev 0
                         000120: type 74 (C_PATH), str 0 [], contents 118, next 123, prev 0
                             000118: type 70 (C_ELEMENT), str 263 [x], contents 0, next 0, prev 0
@@ -2446,7 +2446,7 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
                             000112: type 70 (C_ELEMENT), str 247 [are], contents 0, next 0, prev 0
         000116: type 70 (C_ELEMENT), str 255 [maybe], contents 117, next 0, prev 101
             000117: type 75 (C_PREDICATE), str 0 [], contents 122, next 0, prev 0
-                000122: type 40 ('('), str 269 [&&], contents 119, next 0, prev 0
+                000122: type 40 (K_AND), str 269 [&&], contents 119, next 0, prev 0
                     000119: type 17 (L_LESS), str 265 [<], contents 120, next 125, prev 0
                         000120: type 74 (C_PATH), str 0 [], contents 118, next 123, prev 0
                             000118: type 70 (C_ELEMENT), str 263 [x], contents 0, next 0, prev 0
@@ -2571,7 +2571,7 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
                             000112: type 70 (C_ELEMENT), str 247 [are], contents 0, next 0, prev 0
         000116: type 70 (C_ELEMENT), str 255 [maybe], contents 117, next 0, prev 101
             000117: type 75 (C_PREDICATE), str 0 [], contents 122, next 0, prev 0
-                000122: type 40 ('('), str 269 [&&], contents 119, next 0, prev 0
+                000122: type 40 (K_AND), str 269 [&&], contents 119, next 0, prev 0
                     000119: type 17 (L_LESS), str 265 [<], contents 120, next 125, prev 0
                         000120: type 74 (C_PATH), str 0 [], contents 118, next 123, prev 0
                             000118: type 70 (C_ELEMENT), str 263 [x], contents 0, next 0, prev 0
@@ -2697,7 +2697,7 @@ xpath_01: test: filter expression feature is unsupported: plus sign ('+')
                             000112: type 70 (C_ELEMENT), str 247 [are], contents 0, next 0, prev 0
         000116: type 70 (C_ELEMENT), str 255 [maybe], contents 117, next 0, prev 101
             000117: type 75 (C_PREDICATE), str 0 [], contents 122, next 0, prev 0
-                000122: type 40 ('('), str 269 [&&], contents 119, next 0, prev 0
+                000122: type 40 (K_AND), str 269 [&&], contents 119, next 0, prev 0
                     000119: type 17 (L_LESS), str 265 [<], contents 120, next 125, prev 0
                         000120: type 74 (C_PATH), str 0 [], contents 118, next 123, prev 0
                             000118: type 70 (C_ELEMENT), str 263 [x], contents 0, next 0, prev 0
