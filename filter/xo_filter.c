@@ -2797,12 +2797,6 @@ xo_eval_ns_of_node (xo_filter_t *xfp, xo_eval_node_t node)
     return xo_eval_value_nodeset(ns);
 }
 
-/* Forward decl */
-static xo_eval_value_t
-xo_eval (xo_handle_t *xop, xo_filter_t *xfp, xo_tframe_t *framep,
-	 const char *pname, int indent,
-	 xo_xparse_node_id_t id, xo_eval_fn_t op_fn);
-
 /*
  * True if only whitespace remains after a number
  */
@@ -3058,14 +3052,6 @@ xo_eval_node_value (xo_filter_t *xfp, xo_tframe_t *framep,
     }
 
     return value;
-}
-
-static xo_eval_value_t
-xo_eval_element (XO_EVAL_ARGS)
-{
-    const char *str = xo_xparse_str(&xfp->xf_xd, xnp->xn_str);
-
-    return xo_eval_node_value(xfp, framep, str, FALSE);
 }
 
 /*
@@ -4404,60 +4390,6 @@ xo_eval_not (XO_EVAL_ARGS)
     return value;
 }
 
-/*
- * Look at a arguments to a function and return the count
- */
-static int UNUSED
-xo_eval_argument_count (XO_EVAL_ARGS)
-{
-    xo_xparse_node_id_t id;
-    int count = 0;
-
-    for (id = xnp->xn_contents; id; id = xnp->xn_next) {
-	xnp = xo_xparse_node(&xfp->xf_xd, id);
-	count += 1;
-    }
-
-    return count;
-}
-
-/*
- * Evaluate the arguments to a function, filling in an array with
- * their values.
- */
-static int
-xo_eval_arguments (XO_EVAL_ARGS,
-		   int nargs, xo_eval_value_t *argp)
-{
-    xo_xparse_node_id_t id;
-    xo_eval_value_t value;
-
-    for (id = xnp->xn_contents; id && nargs > 0; id = xnp->xn_next, nargs--) {
-	xnp = xo_xparse_node(&xfp->xf_xd, id);
-
-	if (XO_HAS_DEBUG(xop))
-	    xo_xparse_dump_node(&xfp->xf_xd, id, indent);
-
-	value = xo_eval(xop, xfp, framep, "arguments", indent + XO_INDENT,
-			id, NULL);
-	xo_eval_dump_value(xop, xfp, value, XO_INDENT,
-			   "xo_eval_argument: working");
-	*argp++ = value;
-    }
-
-    for (; nargs > 0; nargs--)
-	*argp++ = xo_eval_value_invalid();
-
-    return (xnp && xnp->xn_next);
-}
-
-static void
-xo_eval_arguments_free (XO_EVAL_ARGS)
-{
-    for (int i = 0; i < argc; i++)
-	xo_eval_value_free(xfp, argv[i]);
-}
-
 static xo_eval_value_t
 xo_eval_func_starts_with (XO_EVAL_ARGS)
 {
@@ -4851,48 +4783,15 @@ xo_eval_func_substring_after (XO_EVAL_ARGS)
     return value;
 }
 
+/*
+ * choose() and choose2() compile to branches (xo_eval_compile_choose),
+ * so their table entry is never run.
+ */
 static xo_eval_value_t
-xo_eval_func_choose (XO_EVAL_ARGS)
+xo_eval_func_lazy (XO_EVAL_ARGS)
 {
-    /* Evaluate the condition (first arg) */
-    xo_xparse_node_id_t cond_id = xnp->xn_contents;
-    xnp = xo_xparse_node(&xfp->xf_xd, cond_id);
-
-    xo_eval_value_t cond = xo_eval(xop, xfp, framep, "choose-cond",
-				   indent + XO_INDENT, cond_id, NULL);
-    if (cond.xev_flags & XEVF_MISSING) {
-	xo_eval_value_free(xfp, cond);
-	return xo_eval_value_missing();
-    }
-
-    int bool_val = xo_eval_cast_boolean(xop, xfp, cond);
-    xo_eval_value_free(xfp, cond);
-
-    /* Locate the then and else node ids */
-    xo_xparse_node_id_t then_id = xnp->xn_next;
-    xnp = xo_xparse_node(&xfp->xf_xd, then_id);
-    xo_xparse_node_id_t else_id = xnp->xn_next;
-
-    xo_xparse_node_id_t branch_id = bool_val ? then_id : else_id;
-    return xo_eval(xop, xfp, framep, bool_val ? "choose-then" : "choose-else",
-		   indent + XO_INDENT, branch_id, NULL);
-}
-
-static xo_eval_value_t
-xo_eval_func_choose2 (XO_EVAL_ARGS)
-{
-    xo_xparse_node_id_t first_id = xnp->xn_contents;
-    xnp = xo_xparse_node(&xfp->xf_xd, first_id);
-    xo_xparse_node_id_t second_id = xnp->xn_next;
-
-    xo_eval_value_t value = xo_eval(xop, xfp, framep, "choose2-first",
-				    indent + XO_INDENT, first_id, NULL);
-    if (!(value.xev_flags & XEVF_MISSING) && xo_eval_cast_boolean(xop, xfp, value))
-	return value;
-
-    xo_eval_value_free(xfp, value);
-    return xo_eval(xop, xfp, framep, "choose2-second",
-		   indent + XO_INDENT, second_id, NULL);
+    xo_eval_fail(xfp, "internal error: lazy function run directly");
+    return xo_eval_value_invalid();
 }
 
 static xo_eval_value_t
@@ -5328,7 +5227,7 @@ xo_eval_func_string_length (XO_EVAL_ARGS)
  * value holds at most one node, so "every node" is just the one; an
  * absent field is an empty nodeset, and so is empty as well.  That
  * comes for free: until the instance closes, a missing argument
- * leaves the predicate undecided (xo_eval_function returns missing),
+ * leaves the predicate undecided (the call is missing),
  * and at close it resolves to "", which is empty.
  */
 static xo_eval_value_t
@@ -5790,9 +5689,12 @@ xo_eval_func_lang (XO_EVAL_ARGS)
  */
 typedef uint32_t xo_eval_func_flags_t;
 
-#define XEFF_NO_EVAL	(1<<0)	/* Function evaluates its own args (no infra) */
+#define XEFF_NO_EVAL	(1<<0)	/* Args evaluated as needed: compiled as
+				   branches (xo_eval_compile_choose) */
 #define XEFF_NODE	(1<<1)	/* Function can return a node */
 #define XEFF_NODESET	(1<<2)	/* Function needs node-set ops */
+#define XEFF_CONTEXT	(1<<3)	/* No argument means ".", the context
+				   node */
 
 /*
  * Functions that return nodes:
@@ -5803,8 +5705,9 @@ typedef uint32_t xo_eval_func_flags_t;
  * hand back one of their arguments as-is (choose2() returns its first
  * argument's own value), and an argument that was a node would carry
  * its mark out with it, turning foo[choose2(a, b)] into an existence
- * test of "a".  So xo_eval_function strips the mark from every result
- * unless the function's table entry has XEFF_NODE.
+ * test of "a".  So a compiled choose() or choose2() strips the mark
+ * from its result (XEIC_STRIP), and every other function makes a new
+ * value, with no mark unless it sets one.
  *
  * A function that really does return a node must:
  * - have XEFF_NODE in its xo_eval_functions entry
@@ -5819,7 +5722,7 @@ typedef uint32_t xo_eval_func_flags_t;
  *   it exists".  There is no value type for a real nodeset of several
  *   nodes; a function that needs to return one needs a new type and
  *   the comparison rules that go with it (true if any member matches).
- * - Operators always strip the mark (see xo_eval), so "fn() + 1" and
+ * - Operators make new values, with no mark, so "fn() + 1" and
  *   "fn() = 'x'" are computed values and never existence tests.
  */
 
@@ -5837,8 +5740,8 @@ typedef struct xo_eval_func_map_s {
 xo_eval_func_map_t xo_eval_functions[] = {
     { xo_eval_func_boolean, "boolean", 0, 1, 0 },
     { xo_eval_func_ceiling, "ceiling", 0, 1, 0 },
-    { xo_eval_func_choose, "choose", XEFF_NO_EVAL, 3, 0 },
-    { xo_eval_func_choose2, "choose2", XEFF_NO_EVAL, 2, 0 },
+    { xo_eval_func_lazy, "choose", XEFF_NO_EVAL, 3, 0 },
+    { xo_eval_func_lazy, "choose2", XEFF_NO_EVAL, 2, 0 },
     { xo_eval_func_concat, "concat", 0, -1, 2 },
     { xo_eval_func_contains, "contains", 0, 2, 0 },
     { xo_eval_func_count, "count", XEFF_NODESET, 1, 0 },
@@ -5855,15 +5758,15 @@ xo_eval_func_map_t xo_eval_functions[] = {
     { xo_eval_func_local_name, "local-name", XEFF_NODESET, -1, 0 },
     { xo_eval_func_name, "name", XEFF_NODESET, -1, 0 },
     { xo_eval_func_namespace_uri, "namespace-uri", XEFF_NODESET, -1, 0 },
-    { xo_eval_func_normalize_space, "normalize-space", 0, 1, 0 },
+    { xo_eval_func_normalize_space, "normalize-space", XEFF_CONTEXT, 1, 0 },
     { xo_eval_func_not, "not", 0, 1, 0 },
-    { xo_eval_func_number, "number", 0, 1, 0 },
+    { xo_eval_func_number, "number", XEFF_CONTEXT, 1, 0 },
     { xo_eval_func_position, "position", XEFF_NODESET, 0, 0 },
     { xo_eval_func_rematch, "rematch", 0, -1, 2 },
     { xo_eval_func_round, "round", 0, 1, 0 },
     { xo_eval_func_starts_with, "starts-with", 0, 2, 0 },
-    { xo_eval_func_string, "string", 0, 1, 0 },
-    { xo_eval_func_string_length, "string-length", 0, 1, 0 },
+    { xo_eval_func_string, "string", XEFF_CONTEXT, 1, 0 },
+    { xo_eval_func_string_length, "string-length", XEFF_CONTEXT, 1, 0 },
     { xo_eval_func_substring, "substring", 0, -1, 2 },
     { xo_eval_func_substring_after, "substring-after", 0, 2, 0 },
     { xo_eval_func_substring_before, "substring-before", 0, 2, 0 },
@@ -5893,80 +5796,6 @@ xo_eval_func_is_builtin (xo_filter_data_ops_t *ops, const char *name)
 	return FALSE;
 
     return (entry != NULL);
-}
-
-static xo_eval_value_t
-xo_eval_function (XO_EVAL_ARGS)
-{
-    const char *str = xo_xparse_str(&xfp->xf_xd, xnp->xn_str);
-    if (str == NULL) {
-	xo_eval_fail(xfp, "unknown function");
-	return xo_eval_value_invalid();
-    }
-
-    xo_eval_func_map_t *entry = xo_eval_find_func(xo_eval_functions, str);
-    if (entry && (entry->xfm_flags & XEFF_NODESET)
-	    && !xo_eval_has_nodes(xfp->xf_ops))
-	entry = NULL;
-
-    if (entry == NULL) {
-	xo_eval_fail(xfp, "unknown function '%s'", str);
-	return xo_eval_value_invalid();
-    }
-
-    int fn_argc = xo_eval_argument_count(XO_EVAL_PASS);
-
-    if (entry->xfm_nargs >= 0 && fn_argc != entry->xfm_nargs) {
-	xo_eval_fail(xfp, "function '%s' requires %d argument(s), got %d",
-		     str, entry->xfm_nargs, fn_argc);
-	xo_eval_value_t false_val = XO_EVAL_VALUE_BOOLEAN_FALSE;
-	return false_val;
-    }
-
-    xo_eval_value_t value;
-
-    if (entry->xfm_flags & XEFF_NO_EVAL) {
-	/* Function manages its own argument evaluation */
-	value = entry->xfm_func(xop, xfp, framep, xnp, indent, 0, NULL);
-    } else {
-	/* Infra: allocate, evaluate all args, call, then free */
-	xo_eval_value_t *fn_argv = fn_argc
-	    ? xo_realloc(NULL, fn_argc * sizeof(*fn_argv)) : NULL;
-	if (fn_argc && fn_argv == NULL) {
-	    xo_failure_filter(xop, "function '%s': out of memory", str);
-	    return xo_eval_value_invalid();
-	}
-
-	xo_eval_arguments(XO_EVAL_PASS, fn_argc, fn_argv);
-
-	if (entry->xfm_nargs > 0) {
-	    for (int i = 0; i < fn_argc; i++) {
-		if (fn_argv[i].xev_flags & XEVF_MISSING) {
-		    xo_eval_arguments_free(xop, xfp, framep, xnp, indent,
-					   fn_argc, fn_argv);
-		    xo_free(fn_argv);
-		    return xo_eval_value_missing();
-		}
-	    }
-	}
-
-	value = entry->xfm_func(xop, xfp, framep, xnp, indent,
-				fn_argc, fn_argv);
-
-	xo_eval_arguments_free(xop, xfp, framep, xnp, indent, fn_argc, fn_argv);
-	xo_free(fn_argv);
-    }
-
-    /*
-     * Only a function that says it returns nodes gets to keep the
-     * mark; for the rest it leaked in from an argument.
-     */
-    if (!(entry->xfm_flags & XEFF_NODE))
-	value.xev_flags &= ~(XEVF_NODE | XEVF_EMPTYSET);
-
-    xo_eval_dump_value(xop, xfp, value, indent, str);
-
-    return value;
 }
 
 /*
@@ -6177,222 +6006,6 @@ xo_eval_func_external (XO_EVAL_ARGS)
     return xo_eval_value_from_ext(rv);
 }
 
-static xo_eval_value_t
-xo_eval (xo_handle_t *xop, xo_filter_t *xfp, xo_tframe_t *framep,
-	 const char *pname, int indent,
-	 xo_xparse_node_id_t id, xo_eval_fn_t op_fn)
-{
-    xo_eval_value_t value = xo_eval_value_invalid();
-    xo_eval_value_t last = XO_EVAL_VALUE_ZERO;
-    int first = 1;
-
-    xo_xparse_node_t *xnp;
-    xo_eval_fn_t node_fn = NULL;
-    xo_eval_fn_t nested_op_fn = NULL;
-    xo_eval_fn_t unary_op_fn = NULL;
-
-    for (; id; id = xnp->xn_next) {
-	xo_xparse_dump_one_node(&xfp->xf_xd, id, indent, "eval (loop): ");
-
-	xnp = xo_xparse_node(&xfp->xf_xd, id);
-	const char *cname = xo_xparse_token_name(xnp->xn_type);
-
-	node_fn = NULL;
-	nested_op_fn = NULL;
-	unary_op_fn = NULL;
-
-	switch (xnp->xn_type) {
-
-	case C_ATTRIBUTE:
-	    node_fn = xo_eval_attribute;
-	    break;
-
-	case C_PATH:
-	    node_fn = xo_eval_path;
-	    break;
-
-	case C_ELEMENT:
-	    node_fn = xo_eval_element;
-	    break;
-
-	case L_DOT:
-	    node_fn = xo_eval_dot;
-	    break;
-
-	case K_AND:
-	    nested_op_fn = xo_eval_op_and;
-	    break;
-
-	case K_DIV:
-	    nested_op_fn = xo_eval_op_div;
-	    break;
-
-	case L_STAR:
-	    nested_op_fn = xo_eval_op_mul;
-	    break;
-
-	case K_MOD:
-	    nested_op_fn = xo_eval_op_mod;
-	    break;
-
-	case K_OR:
-	    nested_op_fn = xo_eval_op_or;
-	    break;
-
-	case L_EQUALS:
-	    nested_op_fn = xo_eval_op_equals;
-	    break;
-
-	case L_GRTR:
-	    nested_op_fn = xo_eval_op_gt;
-	    break;
-
-	case L_GRTREQ:
-	    nested_op_fn = xo_eval_op_ge;
-	    break;
-
-	case L_LESS:
-	    nested_op_fn = xo_eval_op_lt;
-	    break;
-
-	case L_LESSEQ:
-	    nested_op_fn = xo_eval_op_le;
-	    break;
-
-	case L_PLUS:
-	    nested_op_fn = xo_eval_op_plus;
-	    break;
-
-	case L_MINUS:
-	    nested_op_fn = xo_eval_op_minus;
-	    break;
-
-	case C_UNI_MINUS:
-	    unary_op_fn = xo_eval_op_negate;
-	    break;
-
-	case C_NOT:
-	    unary_op_fn = xo_eval_not;
-	    break;
-
-	case L_NOTEQUALS:
-	    nested_op_fn = xo_eval_op_notequals;
-	    break;
-
-	case T_FUNCTION_NAME:
-	    node_fn = xo_eval_function;
-	    break;
-
-	case C_INDEX:
-	    node_fn = xo_eval_position;
-	    break;
-
-	case T_NUMBER:
-	    node_fn = xo_eval_number;
-	    break;
-
-	case T_QUOTED:
-	    node_fn = xo_eval_quoted;
-	    break;
-
-	case T_VAR:
-	    node_fn = xo_eval_variable;
-	    break;
-
-	case C_EXPR:
-	    if (xnp->xn_contents)
-		value = xo_eval(xop, xfp, framep, pname, indent + XO_INDENT,
-				xnp->xn_contents, NULL);
-	    break;
-
-	default:		/* For now; should be XEVF_UNSUPPORTED */
-	    xo_eval_fail(xfp, "filter: unhandle type: '%s'",
-			 xo_xparse_fancy_token_name(xnp->xn_type));
-
-#if 1
-	    /*
-	     * Probably the 'right' thing to, but really should be handled
-	     * individually
-	     */
-	    if (xnp->xn_contents)
-		value = xo_eval(xop, xfp, framep, pname, indent + XO_INDENT,
-				xnp->xn_contents, NULL);
-#endif
-	}
-
-	if (node_fn)
-	    value = node_fn(xop, xfp, framep, xnp, indent + XO_INDENT, 0, NULL);
-	else if (nested_op_fn)
-	    value = xo_eval(xop, xfp, framep, cname, indent + XO_INDENT,
-			    xnp->xn_contents, nested_op_fn);
-	else if (unary_op_fn) {
-	    xo_eval_value_t operand = xo_eval(xop, xfp, framep, cname,
-					      indent + XO_INDENT,
-					      xnp->xn_contents, NULL);
-	    value = unary_op_fn(xop, xfp, framep, xnp, indent + XO_INDENT,
-				1, &operand);
-	    xo_eval_value_free(xfp, operand);
-	}
-
-	/*
-	 * Operators and not() hand back computed values, even when
-	 * they build them from an operand that was a node.  Functions
-	 * are handled in xo_eval_function, which knows which ones
-	 * return nodes.
-	 */
-	if (xnp->xn_type == C_NOT || xnp->xn_type == C_UNI_MINUS
-	        || nested_op_fn)
-	    value.xev_flags &= ~(XEVF_NODE | XEVF_EMPTYSET);
-
-	if (first) {
-	    first = 0;
-	    last = value;
-
-	} else if (op_fn) {
-	    /*
-	     * If either operand is 'missing', we just delay the operation
-	     * til the missing piece arrives
-	     */
-	    if ((last.xev_flags & XEVF_MISSING)
-		|| (value.xev_flags & XEVF_MISSING)) {
-		xo_eval_value_free(xfp, last);
-		xo_eval_value_free(xfp, value);
-		value = xo_eval_value_missing();
-
-	    } else {
-		xo_eval_value_t op_argv[2] = { last, value };
-		xo_eval_value_t result = op_fn(xop, xfp, framep, xnp,
-					       indent + XO_INDENT, 2, op_argv);
-		xo_eval_value_free(xfp, last);
-		xo_eval_value_free(xfp, value);
-		value = result;
-		value.xev_flags &= ~(XEVF_NODE | XEVF_EMPTYSET);
-	    }
-	}
-
-	xo_eval_dump_value(xop, xfp, value, indent, "eval (bottom)");
-
-	/* If we're not combining output values, then we're done */
-	if (op_fn == NULL)
-	    break;
-
-	/*
-	 * We want to allow short-circuiting so if the 'final' flag is
-	 * on, we stop further processing.  We want to turn the
-	 * 'final' bit off before we return the value, since it's not
-	 * final for our caller.
-	 */
-	if (value.xev_flags & XEVF_FINAL) {
-	    value.xev_flags &= ~XEVF_FINAL; /* Turn it off */
-	    break;
-	}
-
-	last = value;
-    }
-
-    return value;
-}
-
 /*
  * This is the big deal: evaluate a predicate and see if
  *
@@ -6433,7 +6046,23 @@ typedef struct xo_eval_instr_s {
     uint16_t xei_jump;	      /* Short-circuit target; 0 means none */
     uint16_t xei_sub;	      /* First predicate, in xep_subs */
     uint8_t xei_nsub;	      /* Number of predicates */
+    uint8_t xei_ctl;	      /* XEIC_* control op, run by the runner */
+    uint16_t xei_end;	      /* XEIC_IF: target for a missing value */
 } xo_eval_instr_t;
+
+/*
+ * Control ops, for choose() and choose2(), whose arguments are
+ * evaluated only as needed.  They have no xei_fn; the runner does
+ * them itself (see xo_eval_compile_choose).
+ */
+#define XEIC_NONE	0	/* An ordinary instruction */
+#define XEIC_IF		1	/* Pop a condition: false goes to xei_jump,
+				   missing pushes missing and goes to
+				   xei_end */
+#define XEIC_GOTO	2	/* Go to xei_jump */
+#define XEIC_KEEP	3	/* Keep a true top value and go to xei_jump;
+				   otherwise pop it */
+#define XEIC_STRIP	4	/* Clear the top value's node marks */
 
 /*
  * A predicate runs once per candidate node, with its own context, so
@@ -6495,6 +6124,8 @@ xo_eval_prog_emit (xo_eval_prog_t *prog, xo_eval_fn_t fn,
     xip->xei_jump = 0;
     xip->xei_sub = 0;
     xip->xei_nsub = 0;
+    xip->xei_ctl = XEIC_NONE;
+    xip->xei_end = 0;
 
     return prog->xep_count++;
 }
@@ -6530,7 +6161,7 @@ xo_eval_compile_node (xo_eval_prog_t *prog, xo_xparse_data_t *xdp,
  * (shortcircuit is TRUE), every combine instruction's xei_jump is
  * backpatched to the instruction past the end of the chain, so the
  * runner can bail out of the rest of the chain the moment a combine
- * sets XEVF_FINAL, matching xo_eval()'s own short-circuit behavior.
+ * sets XEVF_FINAL.
  */
 static int
 xo_eval_compile_chain (xo_eval_prog_t *prog, xo_xparse_data_t *xdp,
@@ -6568,10 +6199,9 @@ xo_eval_compile_chain (xo_eval_prog_t *prog, xo_xparse_data_t *xdp,
 
 	} else {
 	    /*
-	     * Binary combine ops always require both operands present;
-	     * mirrors the missing-check xo_eval()'s dispatch loop does
-	     * before calling op_fn (it never reaches into xo_eval_compare()
-	     * or the calc ops with a missing operand).
+	     * Binary combine ops always require both operands present:
+	     * xo_eval_compare() and the calc ops never see a missing
+	     * operand.
 	     */
 	    int idx = xo_eval_prog_emit(prog, combine_fn, id, 2,
 					 XEIF_CHECK_MISSING);
@@ -6629,8 +6259,7 @@ xo_eval_compile_function_args (xo_eval_prog_t *prog, xo_xparse_data_t *xdp,
 }
 
 /*
- * Reject wrong-arity calls at compile time, matching
- * xo_eval_function()'s own runtime "nargs >= 0" check.  Without this, a
+ * Reject wrong-arity calls at compile time.  Without this, a
  * call like not() or contains(name) would silently compile and run
  * with the wrong argc.  Shared by the built-in and xfdo_find_function
  * fallback paths, which pass xfm_nargs/xfm_min_args and the hook's
@@ -6669,12 +6298,80 @@ xo_eval_compile_check_arity (xo_filter_data_t *dp, xo_filter_data_ops_t *ops,
 }
 
 /*
+ * Emit a control op (XEIC_*) at 'id'.  Returns its index, or -1.
+ */
+static int
+xo_eval_prog_emit_ctl (xo_eval_prog_t *prog, xo_xparse_node_id_t id, int ctl)
+{
+    int idx = xo_eval_prog_emit(prog, NULL, id, 0, 0);
+    if (idx >= 0)
+	prog->xep_instr[idx].xei_ctl = ctl;
+
+    return idx;
+}
+
+/*
+ * Compile choose(cond, then, else) or choose2(first, second), whose
+ * arguments are evaluated only as needed:
+ *
+ *   choose:  cond IF(else, end) then GOTO(end) else: else end: STRIP
+ *   choose2: first KEEP(end) second end: STRIP
+ *
+ * choose() of a missing condition is missing.  choose2() gives its
+ * first argument's own value if that is true, else its second's.
+ * Neither result is a node (see "Functions that return nodes").
+ */
+static int
+xo_eval_compile_choose (xo_eval_prog_t *prog, xo_xparse_data_t *xdp,
+			xo_xparse_node_id_t id, xo_xparse_node_t *xnp,
+			const char *name, int nargs,
+			xo_filter_data_t *dp, xo_filter_data_ops_t *ops)
+{
+    xo_xparse_node_id_t aid = xnp->xn_contents;
+    int argc = xo_eval_count_chain(xdp, aid);
+
+    if (xo_eval_compile_check_arity(dp, ops, xdp, id, name, argc,
+				    nargs, 0) < 0)
+	return -1;
+
+    if (xo_eval_compile_node(prog, xdp, aid, dp, ops) < 0)
+	return -1;
+
+    int test = xo_eval_prog_emit_ctl(prog, id,
+				     (nargs == 2) ? XEIC_KEEP : XEIC_IF);
+    if (test < 0)
+	return -1;
+
+    aid = xo_xparse_node(xdp, aid)->xn_next;
+    if (xo_eval_compile_node(prog, xdp, aid, dp, ops) < 0)
+	return -1;
+
+    if (nargs == 3) {
+	int jump = xo_eval_prog_emit_ctl(prog, id, XEIC_GOTO);
+	if (jump < 0)
+	    return -1;
+
+	prog->xep_instr[test].xei_jump = prog->xep_count;
+
+	aid = xo_xparse_node(xdp, aid)->xn_next;
+	if (xo_eval_compile_node(prog, xdp, aid, dp, ops) < 0)
+	    return -1;
+
+	prog->xep_instr[jump].xei_jump = prog->xep_count;
+	prog->xep_instr[test].xei_end = prog->xep_count;
+    } else {
+	prog->xep_instr[test].xei_jump = prog->xep_count;
+    }
+
+    return (xo_eval_prog_emit_ctl(prog, id, XEIC_STRIP) >= 0) ? 0 : -1;
+}
+
+/*
  * Compile a function call.  XEFF_NO_EVAL functions (choose/choose2)
- * manage their own lazy argument evaluation and still depend on the
- * old recursive xo_eval(), so they compile to a self-managing leaf
- * instruction; every other function compiles each argument first and
- * then emits one instruction with a static argc, matching the
- * argv[]-based convention the rest of the operations already use.
+ * compile to branches (xo_eval_compile_choose); every other function
+ * compiles each argument first and then emits one instruction with a
+ * static argc, matching the argv[]-based convention the rest of the
+ * operations already use.
  *
  * A name that matches no built-in falls back to the backend's
  * xfdo_find_function2 or xfdo_find_function, giving a dynamic-load backend (e.g. libslax's "slax:" namespace
@@ -6702,10 +6399,16 @@ xo_eval_compile_function (xo_eval_prog_t *prog, xo_xparse_data_t *xdp,
 
     if (entry != NULL) {
 	if (entry->xfm_flags & XEFF_NO_EVAL)
-	    return xo_eval_prog_emit(prog, entry->xfm_func, id, 0, 0) >= 0
-		? 0 : -1;
+	    return xo_eval_compile_choose(prog, xdp, id, xnp, str,
+					  entry->xfm_nargs, dp, ops);
 
-	int argc = xo_eval_compile_function_args(prog, xdp, xnp, dp, ops);
+	/* "string()" is "string(.)", and "." compiles to xo_eval_dot */
+	int argc;
+	if ((entry->xfm_flags & XEFF_CONTEXT) && xnp->xn_contents == 0)
+	    argc = (xo_eval_prog_emit(prog, xo_eval_dot, id, 0, 0) >= 0)
+		? 1 : -1;
+	else
+	    argc = xo_eval_compile_function_args(prog, xdp, xnp, dp, ops);
 	if (argc < 0)
 	    return -1;
 
@@ -6716,8 +6419,7 @@ xo_eval_compile_function (xo_eval_prog_t *prog, xo_xparse_data_t *xdp,
 
 	/*
 	 * Fixed-arity functions get the same missing-check short-circuit
-	 * as binary combine ops, matching xo_eval_function()'s own
-	 * "entry->xfm_nargs > 0" check.  Variable-arity functions
+	 * as binary combine ops.  Variable-arity functions
 	 * (xfm_nargs == -1, e.g. concat()/substring()) check
 	 * XEVF_MISSING on their own argv where it matters, since not
 	 * every argument position is required.
@@ -7466,8 +7168,7 @@ xo_eval_compile_union (xo_eval_prog_t *prog, xo_xparse_data_t *xdp,
 }
 
 /*
- * Compile a single expression node, mirroring the dispatch switch in
- * xo_eval().  Unlike xo_eval(), this never combines across an
+ * Compile a single expression node.  This never combines across an
  * xn_next chain itself; chains are handled explicitly by the
  * operators (and function arguments) that walk them.
  */
@@ -8772,6 +8473,17 @@ xo_eval_reach_node (xo_eval_reach_state_t *xrsp, xo_xparse_node_id_t id,
 		return xo_eval_reach_chain(xrsp, xnp->xn_contents, TRUE);
 	}
 
+	/* "string()" reads the context's string value, as "string(.)" */
+	if (name != NULL && xnp->xn_contents == 0) {
+	    xo_eval_func_map_t *entry
+		= xo_eval_find_func(xo_eval_functions, name);
+	    if (entry && (entry->xfm_flags & XEFF_CONTEXT)) {
+		xo_eval_reach_report(xrsp, xrsp->xrs_names, xrsp->xrs_known,
+				     xrsp->xrs_lost, xrsp->xrs_depth, TRUE);
+		return XO_REACH_SUBTREE | xo_eval_reach_body(xrsp, id, name);
+	    }
+	}
+
 	/*
 	 * A copy of a function's result may copy its arguments' nodes,
 	 * as exsl:node-set() does.
@@ -9045,6 +8757,25 @@ xo_eval_walk_node (xo_xparse_data_t *xdp, xo_xparse_node_id_t id,
 
     case T_FUNCTION_NAME:
 	rc = xo_eval_walk_call(xdp, id, fn, opaque);
+	break;
+
+    case C_UNION:
+	for (xo_xparse_node_id_t oid = xnp->xn_contents; oid && rc == 0;
+		oid = xo_xparse_node(xdp, oid)->xn_next) {
+	    const char *name = xo_eval_walk_var(xdp, oid);
+	    if (name == NULL)
+		continue;
+
+	    xo_xparse_node_t *onp = xo_xparse_node(xdp, oid);
+	    xo_eval_walk_t xew = {
+		.xew_kind = XO_EVAL_WALK_UNION,
+		.xew_var = name,
+		.xew_node = oid,
+		.xew_line = onp->xn_line,
+		.xew_col = onp->xn_col,
+	    };
+	    rc = fn(opaque, &xew);
+	}
 	break;
 
     case T_VAR:;
@@ -9431,21 +9162,20 @@ xo_eval_reach (xo_xparse_data_t *xdp, xo_xparse_node_id_t root, int value,
 /*
  * Replay a program produced by xo_eval_compile() without re-walking the
  * AST: a flat loop over an explicit value stack, sized once since each
- * instruction's net effect on depth is "push 1, pop xei_argc", so the
- * stack can never grow past the instruction count.
- *
- * Two things need to match xo_eval()'s recursive dispatch exactly, since
- * that's the behavior this replaces:
+ * instruction's net effect on depth is at most "push 1, pop
+ * xei_argc", and jumps only go forward, so the stack can never grow
+ * past the instruction count.
  *
  * - A combine instruction whose result comes back with XEVF_FINAL set
  *   (AND/OR short-circuiting) jumps to xei_jump, skipping the rest of
  *   the chain, instead of folding in the remaining operands.
  * - An instruction with XEIF_CHECK_MISSING set never runs xei_fn at all if
- *   any of its args are missing; it produces MISSING directly, the same
- *   way xo_eval()'s loop short-circuits op_fn for a missing operand
- *   before combining (xo_eval_compare() and the calc ops don't expect to
- *   be handed a missing value).  The chain still keeps running afterward,
- *   again matching xo_eval(): only XEVF_FINAL cuts a chain short.
+ *   any of its args are missing; it produces MISSING directly
+ *   (xo_eval_compare() and the calc ops don't expect to be handed a
+ *   missing value).  The chain still keeps running afterward: only
+ *   XEVF_FINAL cuts a chain short.
+ * - A control op (xei_ctl, for choose() and choose2()) is done here:
+ *   it tests or marks the top value and may jump.
  */
 xo_eval_value_t
 xo_eval_prog_run (xo_handle_t *xop, xo_filter_t *xfp, xo_tframe_t *framep,
@@ -9460,6 +9190,48 @@ xo_eval_prog_run (xo_handle_t *xop, xo_filter_t *xfp, xo_tframe_t *framep,
 	int argc = xip->xei_argc;
 	xo_eval_value_t *argv = &stack[sp - argc];
 	xo_eval_value_t result;
+
+	if (xip->xei_ctl != XEIC_NONE) {
+	    xo_eval_value_t *topp = &stack[sp - 1];
+
+	    switch (xip->xei_ctl) {
+	    case XEIC_IF:
+		if (topp->xev_flags & XEVF_MISSING) {
+		    xo_eval_value_free(xfp, *topp);
+		    *topp = xo_eval_value_missing();
+		    pc = xip->xei_end;
+		    continue;
+		}
+
+		int bool_val = xo_eval_cast_boolean(xop, xfp, *topp);
+		xo_eval_value_free(xfp, *topp);
+		sp -= 1;
+		pc = bool_val ? pc + 1 : xip->xei_jump;
+		continue;
+
+	    case XEIC_GOTO:
+		pc = xip->xei_jump;
+		continue;
+
+	    case XEIC_KEEP:
+		if (!(topp->xev_flags & XEVF_MISSING)
+			&& xo_eval_cast_boolean(xop, xfp, *topp)) {
+		    pc = xip->xei_jump;
+		    continue;
+		}
+
+		xo_eval_value_free(xfp, *topp);
+		sp -= 1;
+		break;
+
+	    case XEIC_STRIP:
+		topp->xev_flags &= ~(XEVF_NODE | XEVF_EMPTYSET);
+		break;
+	    }
+
+	    pc += 1;
+	    continue;
+	}
 
 	if (xip->xei_flags & XEIF_PATTERN) {
 	    /* The head runs the whole pattern; the steps are its data */

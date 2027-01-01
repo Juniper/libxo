@@ -841,6 +841,9 @@ xo_eval_reach_depth (struct xo_xparse_data_s *xdp, ssize_t root, int value,
  *     their own, but their predicates are walked.
  *   - XO_EVAL_WALK_VAR: a variable reference.  xew_var is its name
  *     (no "$").
+ *   - XO_EVAL_WALK_UNION: a bare variable that is an operand of "|"
+ *     ("$v | a"), seen through parentheses.  xew_var is its name (no
+ *     "$").  It's reported before the operand's own XO_EVAL_WALK_VAR.
  *
  *   xew_node is the node reported (the base, for a path), and
  *   xew_line and xew_col locate it.  A non-zero return from 'fn' stops
@@ -850,6 +853,7 @@ xo_eval_reach_depth (struct xo_xparse_data_s *xdp, ssize_t root, int value,
 #define XO_EVAL_WALK_CALL	2	/* A function call */
 #define XO_EVAL_WALK_LPATH	3	/* A location path */
 #define XO_EVAL_WALK_VAR	4	/* A variable reference */
+#define XO_EVAL_WALK_UNION	5	/* A variable operand of "|" */
 
 typedef struct xo_eval_walk_s {
     int xew_kind;		/* XO_EVAL_WALK_* */
